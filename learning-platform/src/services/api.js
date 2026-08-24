@@ -1,5 +1,8 @@
-// const API_BASE_URL = 'http://localhost:8080/api';
-const API_BASE_URL = 'https://learnforge.onrender.com/api';
+// Node.js (Express) backend - Phase 1 cloud migration
+import axios from 'axios';
+
+const API_BASE_URL =
+    process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 class ApiService {
     // ============================================
@@ -14,7 +17,8 @@ class ApiService {
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
-            return response.json();
+            const data = await response.json();
+            return Array.isArray(data) ? data : (data.courses || []);
         } catch (error) {
             console.error('❌ Error fetching courses:', error);
             return [];
@@ -149,9 +153,13 @@ class ApiService {
             });
 
             if (!response.ok) {
-                const errorText = await response.text();
-                console.error('❌ Backend error:', errorText);
-                throw new Error(`HTTP error! status: ${response.status}`);
+                let errMsg = `HTTP error! status: ${response.status}`;
+                try {
+                    const err = await response.json();
+                    if (err && err.error) errMsg = err.error;
+                } catch (_) { /* non-JSON body */ }
+                console.error('❌ Backend error:', errMsg);
+                throw new Error(errMsg);
             }
 
             const savedResource = await response.json();
@@ -175,7 +183,13 @@ class ApiService {
             });
 
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                let errMsg = `HTTP error! status: ${response.status}`;
+                try {
+                    const err = await response.json();
+                    if (err && err.error) errMsg = err.error;
+                } catch (_) { /* non-JSON body */ }
+                console.error('❌ Backend error:', errMsg);
+                throw new Error(errMsg);
             }
 
             console.log('✅ ApiService: Resource deleted');
@@ -340,6 +354,208 @@ class ApiService {
                 longestStreak: 0,
                 totalLessonsCompleted: 0
             };
+        }
+    }
+
+    // ============================================
+    // VIDEO UPLOAD APIs (Phase 2: MinIO/S3 + RabbitMQ)
+    // ============================================
+
+    // Step 1: ask backend for a presigned PUT URL
+    async getUploadUrl(data) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/videos/upload-url`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data), // { filename, fileType, lessonId, courseId }
+            });
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('❌ upload-url error:', errorText);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json(); // { uploadUrl, s3Key, videoId }
+        } catch (error) {
+            console.error('❌ Error requesting upload URL:', error);
+            throw error;
+        }
+    }
+
+    // Step 2: direct browser -> MinIO/S3 upload with live progress (0-100%)
+    async uploadToS3(uploadUrl, file, onProgress) {
+        try {
+            const response = await axios.put(uploadUrl, file, {
+                headers: { 'Content-Type': file.type || 'video/mp4' },
+                onUploadProgress: (progressEvent) => {
+                    if (!onProgress) return;
+                    if (progressEvent.total) {
+                        const percent = Math.round(
+                            (progressEvent.loaded * 100) / progressEvent.total
+                        );
+                        onProgress(percent, progressEvent);
+                    } else {
+                        onProgress(null, progressEvent); // indeterminate
+                    }
+                },
+            });
+            return response.status === 200;
+        } catch (error) {
+            console.error('❌ Error uploading to S3/MinIO:', error);
+            throw error;
+        }
+    }
+
+    // Step 3: tell the backend the upload finished -> enqueue RabbitMQ job
+    async notifyUploadComplete(data) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/videos/upload-complete`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data), // { videoId, lessonId, s3Key, fileSize }
+            });
+            if (!response.ok) {
+                const errorText = await response.text();
+                console.error('❌ upload-complete error:', errorText);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error('❌ Error notifying upload complete:', error);
+            throw error;
+        }
+    }
+
+    // Poll transcoding status: PENDING | UPLOADING | QUEUED | PROCESSING | READY | FAILED
+    async getVideoStatus(videoId) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/videos/${videoId}/status`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error('❌ Error fetching video status:', error);
+            return null;
+        }
+    }
+
+    // ============================================
+    // QUIZ APIs (Phase 4: interactive lesson quizzes)
+    // ============================================
+
+    async getQuizzesForLesson(lessonId) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/quizzes/lesson/${lessonId}`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json(); // { lessonId, count, quizzes: [...] }
+        } catch (error) {
+            console.error('❌ Error fetching quizzes:', error);
+            return { lessonId, count: 0, quizzes: [] };
+        }
+    }
+
+    async submitQuiz({ userId, lessonId, answers }) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/quizzes/submit`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, lessonId, answers }),
+            });
+            if (!response.ok) {
+                const errText = await response.text();
+                console.error('❌ quiz submit error:', errText);
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json(); // { score, total, percentage, passed, results }
+        } catch (error) {
+            console.error('❌ Error submitting quiz:', error);
+            throw error;
+        }
+    }
+
+    // ============================================
+    // AI RECOMMENDATION APIs (Phase 4: FastAPI microservice)
+    // ============================================
+
+    async getRecommendations(userId) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/recommendations/user/${userId}`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json(); // { userId, count, recommendations: [...] }
+        } catch (error) {
+            console.error('❌ Error fetching recommendations:', error);
+            return { userId, count: 0, recommendations: [] };
+        }
+    }
+
+    // Invalidate the Redis cache so recommendations regenerate instantly
+    async refreshRecommendations(userId) {
+        try {
+            await fetch(`${API_BASE_URL}/recommendations/${userId}/refresh`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            return true;
+        } catch (error) {
+            console.error('❌ Error refreshing recommendations:', error);
+            return false;
+        }
+    }
+
+    // ============================================
+    // AUTOSCALER / CLOUD METRICS APIs (Phase 4)
+    // ============================================
+
+    async getAutoscalerMetrics() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/autoscaler/metrics`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error('❌ Error fetching autoscaler metrics:', error);
+            return null;
+        }
+    }
+
+    // Queue 10 simulated transcode jobs to demo live worker scale-out
+    async simulateTrafficSpike() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/autoscaler/simulate-spike`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error('❌ Error simulating traffic spike:', error);
+            return null;
         }
     }
 

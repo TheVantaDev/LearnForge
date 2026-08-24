@@ -18,7 +18,9 @@ export const ProgressProvider = ({ children }) => {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const API_BASE_URL = 'https://learnforge.onrender.com/api';
+  // Node.js (Express) backend - Phase 1 cloud migration
+  const API_BASE_URL =
+    process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
   useEffect(() => {
     if (isAuthenticated && user?.userId) {
