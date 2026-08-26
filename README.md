@@ -6,16 +6,17 @@ It curates **YouTube videos, blogs, and resources** into a clean and distraction
 🚀 Our goal is to make high-quality education accessible, free, and well-organized.  
 
 
----
-#
-☁️ **Cloud Object Storage** — Video uploads to MinIO (S3-compatible)
-🎥 **Adaptive Bitrate Streaming (HLS)** — FFmpeg transcodes videos to 360p / 720p / 1080p
-📨 **Message Queue Decoupling** — RabbitMQ for async background video processing
-⚡ **Elastic Compute / Autoscaling** — Workers dynamically scale based on queue depth
-🧠 **AI Recommendation Engine** — Python FastAPI + Scikit-Learn (Cosine Similarity)
-🔴 **In-Memory Caching** — Redis for sessions and API response caching
+## 📌 Project Overview
+**LearnForge** is a fully cloud-native e-learning platform built as part of a Cloud Computing subject project. It demonstrates real-world cloud concepts including:
+- ☁️ **Cloud Object Storage** — Video uploads to MinIO (S3-compatible)
+- 🎥 **Adaptive Bitrate Streaming (HLS)** — FFmpeg transcodes videos to 360p / 720p / 1080p
+- 📨 **Message Queue Decoupling** — RabbitMQ for async background video processing
+- ⚡ **Elastic Compute / Autoscaling** — Workers dynamically scale based on queue depth
+- 🧠 **AI Recommendation Engine** — Python FastAPI + Scikit-Learn (Cosine Similarity)
+- 🔴 **In-Memory Caching** — Redis for sessions and API response caching
 ---
 ## 🏗️ System Architecture
+```
 ┌─────────────────────────────────────────────────────────────┐
 │                    React Frontend (:3000)                    │
 │         Student View · Admin Portal · AI Recommendations     │
@@ -40,8 +41,11 @@ It curates **YouTube videos, blogs, and resources** into a clean and distraction
                    │  MinIO / S3    │
                    │  (:9000/:9001) │
                    └────────────────┘
+```
 ---
 ## 🛠️ Tech Stack
+| Layer | Technology |
+|-------|-----------|
 | **Frontend** | React 18, Tailwind CSS, Framer Motion, HLS.js |
 | **Backend API** | Node.js, Express.js, JWT Auth, GitHub OAuth |
 | **Database** | PostgreSQL 16 |
@@ -52,8 +56,8 @@ It curates **YouTube videos, blogs, and resources** into a clean and distraction
 | **AI / ML Service** | Python 3.11, FastAPI, Scikit-Learn, Pandas |
 | **Containerization** | Docker, Docker Compose |
 ---
-
 ## 📁 Project Structure
+```
 LearnForge/
 ├── backend/                  # Node.js Express API server
 │   ├── src/
@@ -86,8 +90,8 @@ LearnForge/
 │
 ├── docker-compose.yml        # All 6 cloud services orchestrated
 └── .gitignore
+```
 ---
-
 ## 🚀 Getting Started
 ### Prerequisites
 - [Node.js](https://nodejs.org/) v18+
@@ -100,14 +104,13 @@ docker compose up -d --build
 ```
 This starts 6 containers automatically:
 | Container | Service | Port |
-
- `learnforge-postgres` | PostgreSQL Database | 5432 
- `learnforge-redis` | Redis Cache | 6379 |
- `learnforge-minio` | S3 Object Storage | 9000 / 9001 
- `learnforge-rabbitmq` | Message Queue | 5672 / 15672 
- `learnforge_worker` | FFmpeg Transcoder + Autoscaler 
- `learnforge_recommendation` | Python AI Service | 8000 
-
+|---|---|---|
+| `learnforge-postgres` | PostgreSQL Database | 5432 |
+| `learnforge-redis` | Redis Cache | 6379 |
+| `learnforge-minio` | S3 Object Storage | 9000 / 9001 |
+| `learnforge-rabbitmq` | Message Queue | 5672 / 15672 |
+| `learnforge_worker` | FFmpeg Transcoder + Autoscaler | — |
+| `learnforge_recommendation` | Python AI Service | 8000 |
 ### 2. Start the Backend
 ```bash
 cd backend
@@ -124,17 +127,15 @@ npm start
 Frontend runs at: `http://localhost:3000`
 ---
 ## 🌐 Access the Platform
- Portal | URL | Credentials |
---------|-----|-------------|
- **Student App** | http://localhost:3000 
- **Admin Panel** | http://localhost:3000/admin 
- **MinIO S3 Console** | http://localhost:9001 | `minioadmin` / `minioadmin` 
- **RabbitMQ Dashboard** | http://localhost:15672 | `guest` / `guest` 
- **AI Service Health** | http://localhost:8000/health 
- **Backend Health** | http://localhost:5000/api/health 
+| Portal | URL | Credentials |
+|--------|-----|-------------|
+| **Student App** | http://localhost:3000 | — |
+| **Admin Panel** | http://localhost:3000/admin | — |
+| **MinIO S3 Console** | http://localhost:9001 | `minioadmin` / `minioadmin` |
+| **RabbitMQ Dashboard** | http://localhost:15672 | `guest` / `guest` |
+| **AI Service Health** | http://localhost:8000/health | — |
+| **Backend Health** | http://localhost:5000/api/health | — |
 ---
-
-
 ## ✨ Key Features
 ### 👨‍🎓 Student Experience
 - 📚 Browse course catalog with search and category filters
@@ -147,16 +148,15 @@ Frontend runs at: `http://localhost:3000`
 - 📤 Upload raw `.mp4` video files directly to Cloud Storage
 - 📊 **Live Cloud Metrics Dashboard** — RabbitMQ queue depth + active workers
 - ⚡ **Simulate Traffic Spike** — Watch workers auto-scale from 1 to 6 live
-
+---
 
 ## 📊 Cloud Computing Concepts Demonstrated
- **Cloud Object Storage** -MinIO S3 — video upload with pre-signed URLs 
- **Message Queue / Decoupling** - RabbitMQ — async video transcoding jobs 
- **Adaptive Bitrate Streaming** - HLS.js + FFmpeg — 360p/720p/1080p ladder 
- **Elastic Compute / Autoscaling** - Custom autoscaler monitors queue depth → spawns/kills workers 
- **In-Memory Caching** - Redis — course catalog cache (TTL 300s), session store 
- **Microservices Architecture** - Python FastAPI AI service runs independently 
- **Container Orchestration** - Docker Compose — 6 services with health checks 
-
-
-
+| Concept | Implementation |
+|---------|---------------|
+| **Cloud Object Storage** | MinIO S3 — video upload with pre-signed URLs |
+| **Message Queue / Decoupling** | RabbitMQ — async video transcoding jobs |
+| **Adaptive Bitrate Streaming** | HLS.js + FFmpeg — 360p/720p/1080p ladder |
+| **Elastic Compute / Autoscaling** | Custom autoscaler monitors queue depth → spawns/kills workers |
+| **In-Memory Caching** | Redis — course catalog cache (TTL 300s), session store |
+| **Microservices Architecture** | Python FastAPI AI service runs independently |
+| **Container Orchestration** | Docker Compose — 6 services with health checks |
