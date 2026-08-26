@@ -1,0 +1,68 @@
+﻿# ============================================
+# ROOT .gitignore for LearnForge
+# ============================================
+
+# ---- Node.js (applies to ALL folders) ------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---- Environment secrets -------------------
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+*.env
+
+# ---- Build output --------------------------
+build/
+dist/
+.next/
+out/
+
+# ---- React frontend build ------------------
+learning-platform/build/
+
+# ---- Logs ----------------------------------
+logs/
+*.log
+
+# ---- OS files ------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- IDE / Editor --------------------------
+.vscode/
+.idea/
+*.suo
+*.user
+
+# ---- Temporary / cache ---------------------
+.cache/
+tmp/
+temp/
+.tmp/
+
+# ---- Python (recommendation service) -------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+recommendation/venv/
+recommendation/.venv/
+recommendation/env/
+*.egg-info/
+.eggs/
+
+# ---- Docker local override only ------------
+docker-compose.override.yml
+
+# ---- Misc ----------------------------------
+*.zip
+*.tar.gz
+*.rar
