@@ -148,15 +148,6 @@ Frontend runs at: `http://localhost:3000`
 - 📤 Upload raw `.mp4` video files directly to Cloud Storage
 - 📊 **Live Cloud Metrics Dashboard** — RabbitMQ queue depth + active workers
 - ⚡ **Simulate Traffic Spike** — Watch workers auto-scale from 1 to 6 live
----
 
-## 📊 Cloud Computing Concepts Demonstrated
-| Concept | Implementation |
-|---------|---------------|
-| **Cloud Object Storage** | MinIO S3 — video upload with pre-signed URLs |
-| **Message Queue / Decoupling** | RabbitMQ — async video transcoding jobs |
-| **Adaptive Bitrate Streaming** | HLS.js + FFmpeg — 360p/720p/1080p ladder |
-| **Elastic Compute / Autoscaling** | Custom autoscaler monitors queue depth → spawns/kills workers |
-| **In-Memory Caching** | Redis — course catalog cache (TTL 300s), session store |
-| **Microservices Architecture** | Python FastAPI AI service runs independently |
-| **Container Orchestration** | Docker Compose — 6 services with health checks |
+
+

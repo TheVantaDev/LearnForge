@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { 
   Rocket, Code, Heart, Zap, Target, Award, 
   BookOpen, Users, TrendingUp, Coffee, Brain,
-  Sparkles, Globe, Shield, ChevronRight
+  Sparkles, Globe, Shield, ChevronRight, Cpu, Server, Activity
 } from 'lucide-react';
 import ApiService from '../services/api';
 
@@ -25,10 +25,8 @@ const AboutPage = ({ setCurrentPage }) => {
       const courses = await ApiService.getAllCourses();
       setStats({
         totalCourses: courses.length,
-        // totalLessons: courses.reduce((acc, course) => acc + (course.lessons?.length || 0), 0),
-          totalLessons: 25,
-
-        totalHours: courses.length * 8 // Approximate
+        totalLessons: 25,
+        totalHours: courses.length * 8
       });
     } catch (error) {
       console.error('Error fetching stats:', error);
@@ -37,55 +35,59 @@ const AboutPage = ({ setCurrentPage }) => {
 
   const journey = [
     {
-      year: "2023",
-      title: "The Beginning",
-      description: "Started collecting development resources while learning to code myself",
-      icon: <Sparkles className="text-neon-purple" />
+      year: "Phase 1",
+      title: "Core Architecture & API Gateway",
+      description: "Migrated to a Node.js Express microservices gateway with PostgreSQL and Redis caching",
+      icon: <Server className="text-neon-purple" />
     },
     {
-      year: "2024",
-      title: "First Course Created",
-      description: "Decided to organize my learning path into structured courses",
-      icon: <BookOpen className="text-neon-cyan" />
+      year: "Phase 2 & 3",
+      title: "Object Storage & Adaptive Streaming",
+      description: "Integrated MinIO S3 bucket, RabbitMQ queue, and FFmpeg HLS 360p/720p/1080p transcoder",
+      icon: <Zap className="text-neon-cyan" />
     },
     {
-      year: "2025",
-      title: "LearnForge Launch",
-      description: "Made the platform public - free learning for everyone",
-      icon: <Rocket className="text-neon-pink" />
+      year: "Phase 4",
+      title: "Elastic Autoscaler & AI Engine",
+      description: "Deployed FastAPI Scikit-Learn recommendation microservice & dynamic queue-depth autoscaler",
+      icon: <Brain className="text-neon-pink" />
     }
   ];
 
   const values = [
     {
-      icon: <Shield className="text-neon-cyan" />,
-      title: "No BS Policy",
-      description: "Straight to the point. No fake promises, no inflated numbers, just real learning."
+      icon: <Cpu className="text-neon-cyan" />,
+      title: "Elastic Autoscaling",
+      description: "Dynamic worker pool scaling based on live RabbitMQ transcode queue depth."
     },
     {
-      icon: <Heart className="text-neon-pink" />,
-      title: "Always Free",
-      description: "Education should be accessible. Everything on LearnForge is 100% free, forever."
+      icon: <Zap className="text-neon-pink" />,
+      title: "Adaptive Streaming",
+      description: "Multi-bitrate HLS streaming (360p/720p/1080p) powered by MinIO S3 object storage."
     },
     {
-      icon: <Code className="text-neon-purple" />,
-      title: "Project-Based",
-      description: "Learn by building real projects. Theory is important, but practice makes perfect."
+      icon: <Brain className="text-neon-purple" />,
+      title: "AI-Driven Learning",
+      description: "Scikit-Learn recommendation microservice guiding students based on quiz mastery."
     },
     {
-      icon: <Users className="text-yellow-400" />,
-      title: "Community First",
-      description: "Built by developers, for developers. We're all learning together."
+      icon: <Activity className="text-yellow-400" />,
+      title: "Cloud Performance",
+      description: "High-speed Redis caching layer delivering sub-50ms API response times."
     }
   ];
 
   const techStack = [
-    { name: "React", color: "#61DAFB" },
-    { name: "Spring Boot", color: "#6DB33F" },
-    { name: "Tailwind CSS", color: "#06B6D4" },
-    { name: "Framer Motion", color: "#FF0055" },
-    { name: "MySQL", color: "#4479A1" },
-    { name: "Java", color: "#ED8B00" }
+    { name: "React 18", color: "#61DAFB" },
+    { name: "Node.js API", color: "#68A063" },
+    { name: "PostgreSQL 16", color: "#336791" },
+    { name: "Redis 7 Cache", color: "#DC382D" },
+    { name: "Docker Compose", color: "#2496ED" },
+    { name: "MinIO S3", color: "#00A8E8" },
+    { name: "RabbitMQ Queue", color: "#FF6600" },
+    { name: "FFmpeg Transcoder", color: "#0078D7" },
+    { name: "Python FastAPI", color: "#059669" },
+    { name: "Scikit-Learn AI", color: "#F59E0B" }
   ];
 
   return (
@@ -107,15 +109,14 @@ const AboutPage = ({ setCurrentPage }) => {
               About LearnForge
             </h1>
             <p className="text-xl md:text-2xl text-gray-300 max-w-3xl mx-auto leading-relaxed mb-8">
-              Where passion meets code. A personal mission to make quality programming education 
-              <span className="text-neon-cyan font-bold"> free and accessible</span> for everyone.
+              A Cloud-Native E-Learning Platform engineered with <span className="text-neon-cyan font-bold">Adaptive HLS Streaming</span>, <span className="text-neon-pink font-bold">Elastic Compute Autoscaling</span>, and <span className="text-neon-purple font-bold">AI Course Recommendations</span>.
             </p>
 
             <div className="flex items-center justify-center gap-4 flex-wrap">
               {[
                 { icon: <BookOpen size={20} />, label: `${stats.totalCourses}+ Courses` },
                 { icon: <Code size={20} />, label: `${stats.totalLessons}+ Lessons` },
-                { icon: <Users size={20} />, label: "100% Free" }
+                { icon: <Users size={20} />, label: "Cloud Native" }
               ].map((stat, index) => (
                 <motion.div
                   key={index}
@@ -133,7 +134,7 @@ const AboutPage = ({ setCurrentPage }) => {
         </div>
       </section>
 
-      {/* The Story Section */}
+      {/* The Story / Architecture Section */}
       <section className="py-20 bg-dark-800/50">
         <div className="container mx-auto px-6">
           <motion.div
@@ -142,7 +143,7 @@ const AboutPage = ({ setCurrentPage }) => {
             className="max-w-4xl mx-auto"
           >
             <h2 className="text-4xl font-orbitron font-bold mb-8 text-center bg-gradient-to-r from-neon-purple to-neon-cyan bg-clip-text text-transparent">
-              The Story Behind LearnForge
+              The Architecture Behind LearnForge
             </h2>
 
             <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 md:p-12 border border-white/20">
@@ -151,36 +152,31 @@ const AboutPage = ({ setCurrentPage }) => {
                   <Brain size={32} className="text-white" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-white">Hey, I'm Samarth! 👋</h3>
-                  <p className="text-neon-cyan">Creator of LearnForge</p>
+                  <h3 className="text-2xl font-bold text-white">Cloud Computing Platform ☁️</h3>
+                  <p className="text-neon-cyan">Distributed Microservices Architecture</p>
                 </div>
               </div>
 
               <div className="space-y-6 text-gray-300 leading-relaxed text-lg">
                 <p>
-                  LearnForge started as my personal collection of programming tutorials and resources. 
-                  I was tired of paying for courses that were either outdated, too theoretical, or just 
-                  didn't teach what actually matters in real development work.
+                  LearnForge was developed to solve real-world cloud engineering challenges: handling heavy video workloads asynchronously, serving video content with minimal latency, and scaling compute dynamically during traffic spikes.
                 </p>
 
                 <p className="text-white font-semibold">
-                  So I decided to build something different.
+                  Built from the ground up for resilience and scalability:
                 </p>
 
-                <p>
-                  Every course here is handpicked. Every project is tested. Every lesson has a purpose. 
-                  No fake testimonials, no inflated success rates, no "get hired in 30 days" promises.
-                </p>
-
-                <p>
-                  Just <span className="text-neon-cyan font-bold">real content</span>, built by someone 
-                  who's still learning (because let's be honest, we're all still learning), for people 
-                  who want to actually <span className="text-neon-pink font-bold">build things</span>.
-                </p>
+                <ul className="list-disc list-inside space-y-2 text-gray-300">
+                  <li><strong className="text-white">MinIO S3 Storage:</strong> Direct-to-bucket pre-signed URL uploads for raw video files.</li>
+                  <li><strong className="text-white">RabbitMQ Job Queue:</strong> Asynchronous decoupling of heavy FFmpeg video transcoding jobs.</li>
+                  <li><strong className="text-white">HLS Adaptive Streaming:</strong> Multi-bitrate video playlists (360p, 720p, 1080p) for seamless playback on any device.</li>
+                  <li><strong className="text-white">Elastic Autoscaling Engine:</strong> Monitors transcode queue depth and dynamically adjusts worker capacity.</li>
+                  <li><strong className="text-white">FastAPI ML Microservice:</strong> Uses Scikit-Learn cosine similarity guided by quiz mastery to suggest next steps.</li>
+                </ul>
 
                 <div className="pt-6 border-t border-white/20">
                   <p className="text-neon-purple font-semibold italic">
-                    "The best way to learn is to build. The best way to grow is to share what you've learned."
+                    "Cloud architecture isn't just about hosting applications—it's about building responsive, elastic systems that adapt in real time."
                   </p>
                 </div>
               </div>
@@ -189,7 +185,7 @@ const AboutPage = ({ setCurrentPage }) => {
         </div>
       </section>
 
-      {/* Journey Timeline */}
+      {/* Development Phases */}
       <section className="py-20">
         <div className="container mx-auto px-6">
           <motion.div
@@ -198,13 +194,12 @@ const AboutPage = ({ setCurrentPage }) => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-orbitron font-bold mb-4 bg-gradient-to-r from-neon-cyan to-neon-pink bg-clip-text text-transparent">
-              The Journey
+              System Progression
             </h2>
-            <p className="text-gray-300 text-lg">How a personal project became a learning platform</p>
+            <p className="text-gray-300 text-lg">Evolution from monolithic backend to distributed cloud microservices</p>
           </motion.div>
 
           <div className="max-w-4xl mx-auto relative">
-            {/* Timeline line */}
             <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-1 bg-gradient-to-b from-neon-purple via-neon-cyan to-neon-pink transform -translate-x-1/2 hidden md:block" />
 
             {journey.map((item, index) => (
@@ -233,7 +228,7 @@ const AboutPage = ({ setCurrentPage }) => {
         </div>
       </section>
 
-      {/* Values Section */}
+      {/* Cloud Pillars / Values Section */}
       <section className="py-20 bg-dark-800/50">
         <div className="container mx-auto px-6">
           <motion.div
@@ -242,9 +237,9 @@ const AboutPage = ({ setCurrentPage }) => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-orbitron font-bold mb-4 bg-gradient-to-r from-neon-purple to-neon-cyan bg-clip-text text-transparent">
-              What We Stand For
+              Core Cloud Pillars
             </h2>
-            <p className="text-gray-300 text-lg">The principles that guide everything we do</p>
+            <p className="text-gray-300 text-lg">Architectural highlights powering the platform</p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
@@ -275,9 +270,9 @@ const AboutPage = ({ setCurrentPage }) => {
             className="text-center mb-16"
           >
             <h2 className="text-4xl font-orbitron font-bold mb-4 bg-gradient-to-r from-neon-cyan to-neon-pink bg-clip-text text-transparent">
-              Built With Modern Tech
+              Built With Cloud Technologies
             </h2>
-            <p className="text-gray-300 text-lg">The technologies powering LearnForge</p>
+            <p className="text-gray-300 text-lg">The tech stack orchestrating LearnForge</p>
           </motion.div>
 
           <div className="flex flex-wrap justify-center gap-6 max-w-4xl mx-auto">
@@ -313,17 +308,14 @@ const AboutPage = ({ setCurrentPage }) => {
           >
             <Target size={64} className="text-neon-purple mx-auto mb-8" />
             <h2 className="text-4xl font-orbitron font-bold mb-8 bg-gradient-to-r from-neon-purple to-neon-cyan bg-clip-text text-transparent">
-              Our Mission
+              Project Mission
             </h2>
             <p className="text-2xl text-gray-300 leading-relaxed mb-8">
-              To make quality programming education <span className="text-neon-cyan font-bold">free and accessible</span> 
-              {' '}for everyone, without fake promises or hidden paywalls.
+              To deliver an interactive learning platform powered by <span className="text-neon-cyan font-bold">cloud elasticity, adaptive video streaming</span>, and intelligent AI recommendations.
             </p>
             <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 border border-white/20">
               <p className="text-gray-300 leading-relaxed text-lg">
-                Every developer deserves access to quality learning resources. No one should be held back 
-                by expensive courses or subscription models. LearnForge exists to level the playing field 
-                and give everyone a fair shot at learning to code.
+                LearnForge demonstrates how distributed systems can seamlessly handle high-bandwidth multimedia workloads while maintaining low latency, high availability, and dynamic scaling under load.
               </p>
             </div>
           </motion.div>
@@ -341,11 +333,10 @@ const AboutPage = ({ setCurrentPage }) => {
             <div className="bg-gradient-to-r from-neon-purple/20 to-neon-cyan/20 rounded-3xl p-12 text-center border border-white/20">
               <Coffee size={64} className="text-neon-cyan mx-auto mb-8" />
               <h2 className="text-4xl font-orbitron font-bold text-white mb-6">
-                Ready to Start Your Journey?
+                Explore the Platform
               </h2>
               <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
-                Join thousands of developers learning and building real projects. 
-                No credit card required. Start learning in 30 seconds.
+                Discover courses, experience HLS adaptive video streaming, take quizzes, and monitor cloud metrics in real time.
               </p>
               
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -360,24 +351,16 @@ const AboutPage = ({ setCurrentPage }) => {
                   </motion.button>
                 </Link>
                 
-                <a 
-                  href="mailto:patilsamarthsachin@gmail.com?subject=Let's Connect&body=Hi Samarth, I loved LearnForge!"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link to="/admin">
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     className="px-12 py-4 border-2 border-white text-white font-bold rounded-xl hover:bg-white/10 transition-all"
                   >
-                    Get in Touch
+                    Cloud Metrics & Admin
                   </motion.button>
-                </a>
+                </Link>
               </div>
-
-              <p className="text-gray-400 text-sm mt-8">
-                Have questions? Want to contribute? Just want to say hi? I'd love to hear from you! 💙
-              </p>
             </div>
           </motion.div>
         </div>

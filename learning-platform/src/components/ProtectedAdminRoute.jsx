@@ -1,15 +1,11 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const ProtectedAdminRoute = ({ children }) => {
     const { isAuthenticated, user, loading } = useAuth();
-
-    console.log('🔒 ProtectedAdminRoute Check:');
-    console.log('  - Loading:', loading);
-    console.log('  - isAuthenticated:', isAuthenticated);
-    console.log('  - user:', user);
-    console.log('  - user.isAdmin:', user?.isAdmin);
+    const navigate = useNavigate();
+    const isLocalDev = process.env.NODE_ENV !== 'production' && window.location.hostname === 'localhost';
 
     if (loading) {
         return (
@@ -22,7 +18,31 @@ const ProtectedAdminRoute = ({ children }) => {
         );
     }
 
-    // 🚀 Local Development Mode: Grant admin access directly for local testing
+    if (!isAuthenticated && !isLocalDev) {
+        return <Navigate to="/login" replace />;
+    }
+
+    if (user && user.isAdmin === false && !isLocalDev) {
+        return <Navigate to="/" replace />;
+    }
+
+    if (!user && !isLocalDev) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-dark-900 px-6">
+                <div className="text-center max-w-md">
+                    <h2 className="text-2xl font-bold text-white mb-3">Admin access required</h2>
+                    <p className="text-gray-300 mb-6">Please sign in with an admin account to access the admin panel.</p>
+                    <button
+                        onClick={() => navigate('/login')}
+                        className="px-6 py-3 rounded-xl bg-gradient-to-r from-neon-purple to-neon-cyan text-white font-semibold"
+                    >
+                        Go to login
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return children;
 };
 
