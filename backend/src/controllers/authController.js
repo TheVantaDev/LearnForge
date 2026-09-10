@@ -182,6 +182,59 @@ function verifyQuietly(token) {
 }
 
 /**
+ * POST /api/auth/dev-login
+ * Allows 1-click login during local development & presentations
+ * without requiring GitHub OAuth setup for localhost.
+ */
+async function devLogin(req, res, next) {
+  try {
+    const role = req.body.role || 'admin';
+    const userId = role === 'admin'
+      ? 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'
+      : 'guest-user-123';
+
+    // Ensure user exists in PostgreSQL
+    await pool.query(
+      `INSERT INTO users (user_id, name, email, avatar_url, provider, is_admin)
+       VALUES ($1, $2, $3, $4, 'dev', $5)
+       ON CONFLICT (user_id) DO UPDATE
+       SET is_admin = $5`,
+      [
+        userId,
+        role === 'admin' ? 'Demo Admin' : 'Demo Student',
+        `${role}@learnforge.local`,
+        'https://avatars.githubusercontent.com/u/100000?v=4',
+        role === 'admin',
+      ]
+    );
+
+    const userRes = await pool.query(
+      `SELECT user_id AS "userId", name, email, avatar_url AS "avatarUrl", is_admin AS "isAdmin"
+         FROM users WHERE user_id = $1`,
+      [userId]
+    );
+    const user = userRes.rows[0];
+    user.isAdmin = !!user.isAdmin;
+
+    const token = signToken({ userId: user.userId, isAdmin: user.isAdmin });
+    req.session.userId = user.userId;
+    req.session.token = token;
+
+    const isProd = process.env.NODE_ENV === 'production';
+    res.cookie('lf_token', token, {
+      httpOnly: true,
+      secure: isProd,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    res.json({ success: true, token, user });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * POST /api/auth/logout
  * Clears session / cookie.
  */
@@ -193,4 +246,4 @@ async function logout(req, res) {
   });
 }
 
-module.exports = { githubLogin, getMe, logout };
+module.exports = { githubLogin, devLogin, getMe, logout };

@@ -114,6 +114,15 @@ const CourseDetailPage = ({ setCurrentPage }) => {
 
             try {
                 const lessonData = await ApiService.getLessonById(id, selectedLesson.lessonId);
+                // Normalize resource fields for UI consistency
+                if (lessonData.resources) {
+                  lessonData.resources = lessonData.resources.map((r) => ({
+                    type: r.resourceType,
+                    url: r.resourceUrl,
+                    title: r.resourceTitle,
+                    description: r.description || ''
+                  }));
+                }
                 console.log('📦 Detailed lesson data:', lessonData);
                 console.log('📦 Resources:', lessonData.resources);
 

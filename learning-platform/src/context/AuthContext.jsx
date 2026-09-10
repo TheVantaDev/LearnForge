@@ -123,6 +123,35 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const loginAsDemoUser = async (role = 'admin') => {
+        try {
+            console.log('⚡ AuthContext: Instant demo login as', role);
+            const response = await fetch(`${API_BASE_URL}/auth/dev-login`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role }),
+            });
+            if (!response.ok) throw new Error('Dev login failed');
+            const data = await response.json();
+            if (data.user) {
+                setUser({
+                    userId: data.user.userId,
+                    name: data.user.name,
+                    email: data.user.email,
+                    avatarUrl: data.user.avatarUrl,
+                    isAdmin: data.user.isAdmin,
+                });
+                setIsAuthenticated(true);
+                return true;
+            }
+            return false;
+        } catch (err) {
+            console.error('❌ Demo login error:', err);
+            return false;
+        }
+    };
+
     const login = (userData) => {
         console.log('🔐 AuthContext: Login called with:', userData);
         setUser(userData);
@@ -150,6 +179,7 @@ export const AuthProvider = ({ children }) => {
             logout,
             fetchUser,
             loginWithGithub,      // ✅ For login button
+            loginAsDemoUser,      // ✅ For instant 1-click dev login
             handleGithubCallback  // ✅ For callback page
         }}>
             {children}

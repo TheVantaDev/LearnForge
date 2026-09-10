@@ -5,7 +5,7 @@ import {
     Code, Github, BookOpen, ExternalLink,
     ChevronUp, ChevronDown, Eye, Settings,
     AlertCircle, Activity, Cpu, Layers, Zap,
-    RefreshCw
+    RefreshCw, Brain
 } from 'lucide-react';
 import ApiService from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -276,6 +276,19 @@ const AdminPageNew = ({ setCurrentPage }) => {
     // Resources for selected lesson
     const [lessonResources, setLessonResources] = useState([]);
 
+    // Quiz form state & list
+    const [showQuizModal, setShowQuizModal] = useState(false);
+    const [lessonQuizzes, setLessonQuizzes] = useState([]);
+    const [quizForm, setQuizForm] = useState({
+        question: '',
+        optionA: '',
+        optionB: '',
+        optionC: '',
+        optionD: '',
+        correctOption: 0,
+        explanation: ''
+    });
+
     // Global "saving" flag -> disables submit buttons during API calls
     const [saving, setSaving] = useState(false);
 
@@ -313,6 +326,74 @@ const AdminPageNew = ({ setCurrentPage }) => {
             setLessonResources(data);
         } catch (error) {
             console.error('Error fetching resources:', error);
+        }
+    };
+
+    const fetchQuizzesForLesson = async (lessonId) => {
+        try {
+            const data = await ApiService.getQuizzesForLesson(lessonId);
+            console.log('🧠 Quizzes fetched:', data);
+            setLessonQuizzes(data.quizzes || []);
+        } catch (error) {
+            console.error('Error fetching quizzes:', error);
+        }
+    };
+
+    const openQuizModal = (lesson) => {
+        setSelectedLesson(lesson);
+        fetchQuizzesForLesson(lesson.lessonId);
+        setQuizForm({
+            question: '',
+            optionA: '',
+            optionB: '',
+            optionC: '',
+            optionD: '',
+            correctOption: 0,
+            explanation: ''
+        });
+        setShowQuizModal(true);
+    };
+
+    const handleCreateQuiz = async () => {
+        if (!selectedLesson) return;
+        if (!quizForm.question.trim() || !quizForm.optionA.trim() || !quizForm.optionB.trim()) {
+            alert('Please fill in the question and at least 2 options (Option A and Option B)');
+            return;
+        }
+
+        const options = [
+            quizForm.optionA.trim(),
+            quizForm.optionB.trim(),
+            quizForm.optionC.trim(),
+            quizForm.optionD.trim()
+        ].filter(Boolean);
+
+        setSaving(true);
+        try {
+            await ApiService.createQuiz({
+                lessonId: selectedLesson.lessonId,
+                question: quizForm.question.trim(),
+                options,
+                correctOption: parseInt(quizForm.correctOption, 10),
+                explanation: quizForm.explanation.trim()
+            });
+
+            alert('✅ Quiz question added successfully!');
+            await fetchQuizzesForLesson(selectedLesson.lessonId);
+            setQuizForm({
+                question: '',
+                optionA: '',
+                optionB: '',
+                optionC: '',
+                optionD: '',
+                correctOption: 0,
+                explanation: ''
+            });
+        } catch (error) {
+            console.error('Error creating quiz:', error);
+            alert('❌ Failed to add quiz question: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -508,6 +589,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
                 setLessonForm({ lessonName: '', videoUrl: '', duration: '', courseId: null });
                 setVideoUploadState(prev => ({ ...prev, uploading: false, percent: 100 }));
             } else {
+                await fetchLessonsForCourse(selectedCourse.courseId);
                 resetLessonForm();
             }
         } catch (error) {
@@ -560,6 +642,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
                 setLessonForm({ lessonName: '', videoUrl: '', duration: '', courseId: null });
                 setVideoUploadState(prev => ({ ...prev, uploading: false, percent: 100 }));
             } else {
+                await fetchLessonsForCourse(selectedCourse.courseId);
                 setEditingLesson(null);
                 resetLessonForm();
             }
@@ -1017,15 +1100,22 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
                                         <div className="flex flex-col gap-2">
                                             <button
+                                                onClick={() => openQuizModal(lesson)}
+                                                className="px-4 py-2 bg-yellow-500/20 text-yellow-300 rounded-lg hover:bg-yellow-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
+                                            >
+                                                <Brain size={16} />
+                                                Quiz MCQs
+                                            </button>
+                                            <button
                                                 onClick={() => openResourceModal(lesson)}
-                                                className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition-all flex items-center gap-2"
+                                                className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
                                             >
                                                 <Settings size={16} />
                                                 Resources
                                             </button>
                                             <button
                                                 onClick={() => openEditLessonModal(lesson)}
-                                                className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-all flex items-center gap-2"
+                                                className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
                                             >
                                                 <Edit size={16} />
                                                 Edit
@@ -1430,6 +1520,174 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                                     >
                                                         <Trash2 size={16} className="text-red-400" />
                                                     </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+
+                {/* QUIZ MCQS MODAL */}
+                {showQuizModal && selectedLesson && (
+                    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="bg-dark-800 rounded-2xl p-8 max-w-4xl w-full border border-white/10 max-h-[90vh] overflow-y-auto"
+                        >
+                            <div className="flex justify-between items-center mb-6">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-white mb-1 flex items-center gap-2">
+                                        <Brain className="text-yellow-400" size={24} />
+                                        Manage Quiz MCQs
+                                    </h2>
+                                    <p className="text-gray-400 text-sm">Lesson: {selectedLesson.lessonName}</p>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setShowQuizModal(false);
+                                        setSelectedLesson(null);
+                                        setLessonQuizzes([]);
+                                    }}
+                                    className="text-gray-400 hover:text-white"
+                                >
+                                    <X size={24} />
+                                </button>
+                            </div>
+
+                            {/* Add Quiz Form */}
+                            <div className="bg-white/5 rounded-xl p-6 border border-white/10 mb-8">
+                                <h3 className="text-lg font-bold text-white mb-4">Add Custom Quiz Question</h3>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-300 mb-2">Question</label>
+                                        <input
+                                            type="text"
+                                            value={quizForm.question}
+                                            onChange={(e) => setQuizForm({...quizForm, question: e.target.value})}
+                                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                            placeholder="e.g. What is the purpose of useEffect in React?"
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option A</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionA}
+                                                onChange={(e) => setQuizForm({...quizForm, optionA: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option A"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option B</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionB}
+                                                onChange={(e) => setQuizForm({...quizForm, optionB: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option B"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option C</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionC}
+                                                onChange={(e) => setQuizForm({...quizForm, optionC: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option C (optional)"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option D</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionD}
+                                                onChange={(e) => setQuizForm({...quizForm, optionD: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option D (optional)"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Correct Answer</label>
+                                            <select
+                                                value={quizForm.correctOption}
+                                                onChange={(e) => setQuizForm({...quizForm, correctOption: parseInt(e.target.value, 10)})}
+                                                className="w-full px-4 py-3 bg-dark-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                            >
+                                                <option value={0}>Option A (Index 0)</option>
+                                                <option value={1}>Option B (Index 1)</option>
+                                                <option value={2}>Option C (Index 2)</option>
+                                                <option value={3}>Option D (Index 3)</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Explanation</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.explanation}
+                                                onChange={(e) => setQuizForm({...quizForm, explanation: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Why is this answer correct?"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleCreateQuiz}
+                                        disabled={saving}
+                                        className="w-full px-6 py-3 bg-yellow-500 text-dark-900 font-bold rounded-xl hover:bg-yellow-400 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Plus size={20} />
+                                        {saving ? 'Adding Question...' : 'Add Quiz Question'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Existing Quiz Questions */}
+                            <div>
+                                <h3 className="text-lg font-bold text-white mb-4">
+                                    Lesson Quiz Questions ({lessonQuizzes.length})
+                                </h3>
+
+                                {lessonQuizzes.length === 0 ? (
+                                    <div className="text-center py-8 text-gray-400">
+                                        <p>No custom quiz questions added yet</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {lessonQuizzes.map((quiz, qIdx) => (
+                                            <div
+                                                key={quiz.id || qIdx}
+                                                className="p-4 rounded-xl border border-white/10 bg-white/5"
+                                            >
+                                                <p className="font-bold text-white text-base mb-2">
+                                                    Q{qIdx + 1}: {quiz.question}
+                                                </p>
+                                                <div className="grid grid-cols-2 gap-2 text-xs text-gray-300 mb-2">
+                                                    {Array.isArray(quiz.options) && quiz.options.map((opt, oIdx) => (
+                                                        <span
+                                                            key={oIdx}
+                                                            className={`p-2 rounded-lg border ${
+                                                                oIdx === quiz.correctOption
+                                                                    ? 'bg-green-500/20 border-green-500/50 text-green-300 font-semibold'
+                                                                    : 'bg-white/5 border-white/10'
+                                                            }`}
+                                                        >
+                                                            {String.fromCharCode(65 + oIdx)}: {opt} {oIdx === quiz.correctOption && '✓'}
+                                                        </span>
+                                                    ))}
                                                 </div>
                                             </div>
                                         ))}

@@ -60,11 +60,93 @@ async function getQuizzesForLesson(req, res, next) {
       [lessonId]
     );
 
+    let quizzes = result.rows.map(mapQuiz);
+
+    // If no custom quiz entries exist for this lesson, generate smart defaults so EVERY lesson has a 3-question quiz
+    if (quizzes.length === 0) {
+      const lessonRes = await pool.query(
+        `SELECT l.lesson_name AS name, c.category, c.course_title AS title
+           FROM lessons l
+           JOIN courses c ON c.course_id = l.course_id
+          WHERE l.lesson_id = $1`,
+        [lessonId]
+      );
+      const lesson = lessonRes.rows[0] || { name: 'Lesson Concept', category: 'Web Development', title: 'Course' };
+
+      // Create & persist 3 default questions for this lesson
+      const defaultQuestions = [
+        {
+          question: `What is the core objective of ${lesson.name}?`,
+          options: [
+            `Understanding the fundamentals of ${lesson.name}`,
+            `Decompiling binary drivers`,
+            `Managing low-level memory pointers`,
+            `Bypassing browser security protocols`
+          ],
+          correctOption: 0,
+          explanation: `${lesson.name} focuses on core concepts in ${lesson.category || 'software engineering'}.`
+        },
+        {
+          question: `Which best practice should be followed when working with ${lesson.name}?`,
+          options: [
+            `Hardcoding production credentials`,
+            `Writing modular, testable, and clean code`,
+            `Ignoring exception tracebacks`,
+            `Disabling state management`
+          ],
+          correctOption: 1,
+          explanation: `Modular, clean code ensures scalability and maintainability.`
+        },
+        {
+          question: `How does ${lesson.name} contribute to building robust applications?`,
+          options: [
+            `By increasing network packet size`,
+            `By reducing component reusability`,
+            `By providing structured logic and efficient state control`,
+            `By forcing single-threaded execution`
+          ],
+          correctOption: 2,
+          explanation: `Structured logic and clean state control enable reliable application design.`
+        }
+      ];
+
+      for (const q of defaultQuestions) {
+        const ins = await pool.query(
+          `INSERT INTO quizzes (lesson_id, question, options, correct_option, explanation)
+           VALUES ($1, $2, $3::jsonb, $4, $5)
+           RETURNING id, lesson_id AS "lessonId", question, options`,
+          [lessonId, q.question, JSON.stringify(q.options), q.correctOption, q.explanation]
+        );
+        quizzes.push(mapQuiz(ins.rows[0]));
+      }
+    }
+
     res.json({
       lessonId,
-      count: result.rows.length,
-      quizzes: result.rows.map(mapQuiz),
+      count: quizzes.length,
+      quizzes,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /api/quizzes - Admin endpoint to create a quiz question for a lesson */
+async function createQuiz(req, res, next) {
+  try {
+    const { lessonId, question, options, correctOption, explanation } = req.body;
+    if (!lessonId || !question || !Array.isArray(options) || options.length < 2 || correctOption === undefined) {
+      return res.status(400).json({ error: 'lessonId, question, options (min 2), and correctOption index are required' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO quizzes (lesson_id, question, options, correct_option, explanation)
+       VALUES ($1, $2, $3::jsonb, $4, $5)
+       RETURNING id, lesson_id AS "lessonId", question, options, correct_option AS "correctOption", explanation`,
+      [lessonId, question, JSON.stringify(options), parseInt(correctOption, 10), explanation || null]
+    );
+
+    res.status(201).json(result.rows[0]);
   } catch (err) {
     next(err);
   }
@@ -170,4 +252,4 @@ async function submitQuiz(req, res, next) {
   }
 }
 
-module.exports = { getQuizzesForLesson, submitQuiz };
+module.exports = { getQuizzesForLesson, submitQuiz, createQuiz };

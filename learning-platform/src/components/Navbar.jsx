@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, User, BookOpen, Home, Settings, LogIn, LogOut, Info } from 'lucide-react';
+import { Menu, X, User, BookOpen, Home, Settings, LogIn, LogOut, Info, Flame } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const Navbar = ({ currentPage, setCurrentPage }) => {
@@ -130,6 +130,12 @@ const Navbar = ({ currentPage, setCurrentPage }) => {
                         {/* Conditional Navigation */}
                         {isAuthenticated ? (
                             <>
+                                {/* Streak Counter Flame Badge */}
+                                <Link to="/profile" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 font-bold text-sm hover:bg-orange-500/20 transition-all">
+                                    <Flame className="w-4 h-4 fill-current text-orange-400 animate-pulse" />
+                                    <span>{user?.streak || 1} 🔥</span>
+                                </Link>
+
                                 {/* User Dropdown Menu - Only Avatar Icon */}
                                 <div className="relative user-menu">
                                     <motion.button

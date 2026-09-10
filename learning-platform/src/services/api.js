@@ -486,6 +486,24 @@ class ApiService {
         }
     }
 
+    async createQuiz({ lessonId, question, options, correctOption, explanation }) {
+        try {
+            const response = await fetch(`${API_BASE_URL}/quizzes`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lessonId, question, options, correctOption, explanation }),
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        } catch (error) {
+            console.error('❌ Error creating quiz:', error);
+            throw error;
+        }
+    }
+
     // ============================================
     // AI RECOMMENDATION APIs (Phase 4: FastAPI microservice)
     // ============================================

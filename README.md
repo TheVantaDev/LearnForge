@@ -1,21 +1,21 @@
-# 📚 LearnForge – Free Learning Platform  
+#  LearnForge – Free Learning Platform  
 
 LearnForge is an open-source **learning platform** that provides structured roadmaps for programming, including **Spring Boot, React, DSA, and Databases**.  
 It curates **YouTube videos, blogs, and resources** into a clean and distraction-free experience.  
 
-🚀 Our goal is to make high-quality education accessible, free, and well-organized.  
+ Our goal is to make high-quality education accessible, free, and well-organized.  
 
 
-## 📌 Project Overview
+##  Project Overview
 **LearnForge** is a fully cloud-native e-learning platform built as part of a Cloud Computing subject project. It demonstrates real-world cloud concepts including:
-- ☁️ **Cloud Object Storage** — Video uploads to MinIO (S3-compatible)
-- 🎥 **Adaptive Bitrate Streaming (HLS)** — FFmpeg transcodes videos to 360p / 720p / 1080p
-- 📨 **Message Queue Decoupling** — RabbitMQ for async background video processing
-- ⚡ **Elastic Compute / Autoscaling** — Workers dynamically scale based on queue depth
-- 🧠 **AI Recommendation Engine** — Python FastAPI + Scikit-Learn (Cosine Similarity)
-- 🔴 **In-Memory Caching** — Redis for sessions and API response caching
+-  **Cloud Object Storage** — Video uploads to MinIO (S3-compatible)
+-  **Adaptive Bitrate Streaming (HLS)** — FFmpeg transcodes videos to 360p / 720p / 1080p
+-  **Message Queue Decoupling** — RabbitMQ for async background video processing
+-  **Elastic Compute / Autoscaling** — Workers dynamically scale based on queue depth
+-  **AI Recommendation Engine** — Python FastAPI + Scikit-Learn (Cosine Similarity)
+-  **In-Memory Caching** — Redis for sessions and API response caching
 ---
-## 🏗️ System Architecture
+##  System Architecture
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    React Frontend (:3000)                    │
@@ -43,7 +43,7 @@ It curates **YouTube videos, blogs, and resources** into a clean and distraction
                    └────────────────┘
 ```
 ---
-## 🛠️ Tech Stack
+##  Tech Stack
 | Layer | Technology |
 |-------|-----------|
 | **Frontend** | React 18, Tailwind CSS, Framer Motion, HLS.js |
@@ -56,7 +56,7 @@ It curates **YouTube videos, blogs, and resources** into a clean and distraction
 | **AI / ML Service** | Python 3.11, FastAPI, Scikit-Learn, Pandas |
 | **Containerization** | Docker, Docker Compose |
 ---
-## 📁 Project Structure
+##  Project Structure
 ```
 LearnForge/
 ├── backend/                  # Node.js Express API server
@@ -92,10 +92,10 @@ LearnForge/
 └── .gitignore
 ```
 ---
-## 🚀 Getting Started
+##  Getting Started
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v18+
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- [Node.js] v18+
+- [Docker Desktop]
 - Git
 
 ### 1. Start All Cloud Services (Docker)
@@ -126,7 +126,7 @@ npm start
 ```
 Frontend runs at: `http://localhost:3000`
 ---
-## 🌐 Access the Platform
+##  Access the Platform
 | Portal | URL | Credentials |
 |--------|-----|-------------|
 | **Student App** | http://localhost:3000 | — |
@@ -136,18 +136,18 @@ Frontend runs at: `http://localhost:3000`
 | **AI Service Health** | http://localhost:8000/health | — |
 | **Backend Health** | http://localhost:5000/api/health | — |
 ---
-## ✨ Key Features
-### 👨‍🎓 Student Experience
-- 📚 Browse course catalog with search and category filters
-- 🎬 Watch lectures with **Adaptive Quality Switcher** (Auto / 1080p / 720p / 360p)
-- 🧠 Take **3-Question Interactive MCQ Quiz** at end of each lesson
-- 🔥 Build **Daily Learning Streaks** (Duolingo-style)
-- ✨ See **AI-Powered Course Recommendations** based on quiz performance
+##  Key Features
+###  Student Experience
+-  Browse course catalog with search and category filters
+-  Watch lectures with **Adaptive Quality Switcher** (Auto / 1080p / 720p / 360p)
+-  Take **3-Question Interactive MCQ Quiz** at end of each lesson
+-  Build **Daily Learning Streaks** (Duolingo-style)
+-  See **AI-Powered Course Recommendations** based on quiz performance
 ### 🛠️ Admin Experience
-- ➕ Create, edit, and delete courses and lessons
-- 📤 Upload raw `.mp4` video files directly to Cloud Storage
-- 📊 **Live Cloud Metrics Dashboard** — RabbitMQ queue depth + active workers
-- ⚡ **Simulate Traffic Spike** — Watch workers auto-scale from 1 to 6 live
+-  Create, edit, and delete courses and lessons
+-  Upload raw `.mp4` video files directly to Cloud Storage
+-  **Live Cloud Metrics Dashboard** — RabbitMQ queue depth + active workers
+-  **Simulate Traffic Spike** — Watch workers auto-scale from 1 to 6 live
 
 
 
