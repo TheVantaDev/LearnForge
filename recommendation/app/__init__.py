@@ -1,0 +1,1 @@
+"""LearnForge AI recommendation package."""

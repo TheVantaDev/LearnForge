@@ -1,6 +1,9 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import ApiService from '../services/api';
 
+const API_BASE_URL =
+    process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
@@ -52,9 +55,12 @@ export const AuthProvider = ({ children }) => {
     // ✅ GitHub OAuth Login - Redirect to GitHub
     const loginWithGithub = () => {
         const clientId = 'Ov23li0GzarRfL1R2lcv';
-        const redirectUri = 'https://learn-forge-xi.vercel.app/auth/callback'; // ✅ FIXED
+        // Callback goes to wherever the app is served (localhost in dev)
+        const redirectUri =
+            process.env.REACT_APP_GITHUB_REDIRECT_URI ||
+            `${window.location.origin}/auth/callback`;
         const scope = 'read:user user:email';
-        const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}`;
+        const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}`;
         console.log('🔐 Redirecting to GitHub OAuth...');
         console.log('   - Client ID:', clientId);
         console.log('   - Redirect URI:', redirectUri);
@@ -68,7 +74,7 @@ export const AuthProvider = ({ children }) => {
             console.log('🔐 AuthContext: Processing GitHub callback with code:', code);
 
             // Send code to backend
-            const response = await fetch('https://learnforge.onrender.com/api/auth/github', {
+            const response = await fetch(`${API_BASE_URL}/auth/github`, {
                 method: 'POST',
                 credentials: 'include', // ✅ CRITICAL for sessions
                 headers: {
@@ -117,6 +123,35 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const loginAsDemoUser = async (role = 'admin') => {
+        try {
+            console.log('⚡ AuthContext: Instant demo login as', role);
+            const response = await fetch(`${API_BASE_URL}/auth/dev-login`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role }),
+            });
+            if (!response.ok) throw new Error('Dev login failed');
+            const data = await response.json();
+            if (data.user) {
+                setUser({
+                    userId: data.user.userId,
+                    name: data.user.name,
+                    email: data.user.email,
+                    avatarUrl: data.user.avatarUrl,
+                    isAdmin: data.user.isAdmin,
+                });
+                setIsAuthenticated(true);
+                return true;
+            }
+            return false;
+        } catch (err) {
+            console.error('❌ Demo login error:', err);
+            return false;
+        }
+    };
+
     const login = (userData) => {
         console.log('🔐 AuthContext: Login called with:', userData);
         setUser(userData);
@@ -144,6 +179,7 @@ export const AuthProvider = ({ children }) => {
             logout,
             fetchUser,
             loginWithGithub,      // ✅ For login button
+            loginAsDemoUser,      // ✅ For instant 1-click dev login
             handleGithubCallback  // ✅ For callback page
         }}>
             {children}

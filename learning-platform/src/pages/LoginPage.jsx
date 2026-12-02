@@ -1,19 +1,30 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Github, Code, Zap } from 'lucide-react';
+import { Github, Code, Zap, BookOpen, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 const LoginPage = ({ setCurrentPage }) => {
-  const { loginWithGithub, isAuthenticated } = useAuth();
+  const { loginWithGithub, loginAsDemoUser, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
     setCurrentPage('login');
     if (isAuthenticated) {
       navigate('/');
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, navigate, setCurrentPage]);
+
+  const handleDemoLogin = async (role) => {
+    setLoginError('');
+    const success = await loginAsDemoUser(role);
+    if (success) {
+      navigate('/');
+    } else {
+      setLoginError('Demo login failed. Check that the backend and database are running in development mode.');
+    }
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center pt-20 px-6">
@@ -34,15 +45,43 @@ const LoginPage = ({ setCurrentPage }) => {
             <p className="text-gray-400 text-lg">Sign in to continue learning</p>
           </div>
 
+          {process.env.NODE_ENV === 'development' && (
+            <div className="space-y-3 mb-6">
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleDemoLogin('admin')}
+                className="w-full py-4 bg-gradient-to-r from-neon-purple to-neon-cyan text-white font-bold rounded-xl flex items-center justify-center gap-3 transition-all shadow-lg shadow-neon-purple/20"
+              >
+                <Settings size={20} />
+                Login as Admin (Demo)
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleDemoLogin('student')}
+                className="w-full py-4 bg-white/10 hover:bg-white/15 text-white font-semibold rounded-xl flex items-center justify-center gap-3 transition-all border border-white/10"
+              >
+                <BookOpen size={20} />
+                Login as Student (Demo)
+              </motion.button>
+              {loginError && (
+                <p role="alert" className="text-sm text-red-400 text-center">
+                  {loginError}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* GitHub Login Button */}
           <motion.button
-            whileHover={{ scale: 1.02, boxShadow: '0 10px 40px rgba(0,0,0,0.3)' }}
+            whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={loginWithGithub}
-            className="w-full py-4 bg-gray-900 hover:bg-gray-800 text-white font-bold rounded-xl flex items-center justify-center gap-3 transition-all border border-white/10 mb-6"
+            className="w-full py-3.5 bg-gray-900 hover:bg-gray-800 text-gray-300 font-medium rounded-xl flex items-center justify-center gap-3 transition-all border border-white/10 mb-6 text-sm"
           >
-            <Github size={24} />
-            Continue with GitHub
+            <Github size={20} />
+            Continue with GitHub OAuth
           </motion.button>
 
           {/* Features */}

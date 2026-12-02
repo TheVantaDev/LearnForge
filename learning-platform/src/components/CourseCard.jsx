@@ -30,18 +30,20 @@ const CourseCard = ({ course, index }) => {
     return 'Self-paced';
   };
 
-  // Format rating
+  // Format rating safely
   const formatRating = () => {
-    return course.rating ? course.rating.toFixed(1) : '5.0';
+    const r = Number(course.rating);
+    return !isNaN(r) && r > 0 ? r.toFixed(1) : '5.0';
   };
 
-  // Format students count
+  // Format students count safely
   const formatStudents = () => {
-    if (!course.students) return 'New Course';
-    if (course.students >= 1000) {
-      return `${(course.students / 1000).toFixed(1)}K students`;
+    const s = Number(course.students) || 0;
+    if (!s) return 'New Course';
+    if (s >= 1000) {
+      return `${(s / 1000).toFixed(1)}K students`;
     }
-    return `${course.students} students`;
+    return `${s} students`;
   };
 
   // Get difficulty badge color

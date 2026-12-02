@@ -1,8 +1,117 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Filter, SortAsc, Grid, List } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Search, Filter, SortAsc, Grid, List, Sparkles, Star, Users, TrendingUp, ArrowRight } from 'lucide-react';
 import CourseCard from '../components/CourseCard';
 import ApiService from '../services/api';
+import { useAuth } from '../context/AuthContext';
+
+/* ------------------------------------------------------------------ */
+/* Phase 4: AI Recommended-for-You carousel                            */
+/* ------------------------------------------------------------------ */
+
+const RecommendationCarousel = () => {
+  const { user, isAuthenticated } = useAuth();
+  const [recommendations, setRecommendations] = useState([]);
+
+  const fetchRecommendations = async () => {
+    const activeUserId = user?.userId || 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    try {
+      const data = await ApiService.getRecommendations(activeUserId);
+      setRecommendations(data?.recommendations || []);
+    } catch (err) {
+      console.error('Error fetching recommendations:', err);
+    }
+  };
+
+  useEffect(() => {
+    fetchRecommendations();
+
+    // Quiz passes dispatch this event -> instant refresh
+    const handler = () => fetchRecommendations();
+    window.addEventListener('learnforge:recommendations-updated', handler);
+    return () =>
+      window.removeEventListener('learnforge:recommendations-updated', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.userId]);
+
+  if (!recommendations.length) return null;
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+      className="mb-14"
+    >
+      <div className="flex items-center gap-3 mb-6">
+        <span className="p-2 rounded-xl bg-gradient-to-br from-neon-purple/30 to-neon-cyan/30">
+          <Sparkles size={22} className="text-neon-cyan" />
+        </span>
+        <h2 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-neon-purple to-neon-cyan bg-clip-text text-transparent">
+          ✨ AI Recommended for You
+        </h2>
+        <span className="hidden sm:inline text-xs text-gray-400 border border-white/10 bg-white/5 rounded-full px-3 py-1">
+          Based on Your Performance
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        {recommendations.map((rec, idx) => (
+          <motion.div
+            key={`${rec.courseId}-${idx}`}
+            initial={{ opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.5, delay: idx * 0.1 }}
+          >
+            <Link to={`/course/${rec.courseId}`}>
+              <div className="group relative h-full bg-white/5 backdrop-blur-lg border border-white/10 hover:border-neon-cyan/50 rounded-2xl p-5 transition-all duration-300 hover:shadow-xl hover:shadow-neon-cyan/10 flex flex-col">
+                {/* Match score pill */}
+                <div className="absolute -top-3 right-4">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-neon-purple to-neon-cyan text-white shadow-lg">
+                    {rec.matchScore}% Match
+                  </span>
+                </div>
+
+                <span className="inline-block w-fit px-3 py-1 mb-3 mt-1 bg-neon-purple/20 text-neon-purple text-xs font-semibold rounded-full border border-neon-purple/30">
+                  {rec.category} · {rec.difficulty}
+                </span>
+
+                <h3 className="text-lg font-bold text-white mb-2 group-hover:text-neon-cyan transition-colors line-clamp-2">
+                  {rec.title}
+                </h3>
+
+                {/* Personalised reason */}
+                <p className="text-sm text-gray-400 mb-4 italic line-clamp-2 flex-grow">
+                  “{rec.reason}”
+                </p>
+
+                <div className="flex items-center justify-between text-xs text-gray-400 mb-3">
+                  <span className="flex items-center gap-1">
+                    <Star size={13} className="text-yellow-400 fill-current" />
+                    {(rec.rating ?? 0).toFixed?.(1) ?? rec.rating}/5
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Users size={13} className="text-neon-cyan" />
+                    {(rec.students ?? 0).toLocaleString?.() ?? rec.students}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <TrendingUp size={13} className="text-green-400" />
+                    AI pick #{idx + 1}
+                  </span>
+                </div>
+
+                <span className="mt-auto inline-flex items-center gap-1 text-sm text-neon-cyan font-semibold group-hover:gap-2 transition-all">
+                  Start learning <ArrowRight size={15} />
+                </span>
+              </div>
+            </Link>
+          </motion.div>
+        ))}
+      </div>
+    </motion.section>
+  );
+};
 
 const CoursesPage = ({ setCurrentPage }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -126,6 +235,9 @@ const CoursesPage = ({ setCurrentPage }) => {
             Discover your next learning adventure with our comprehensive programming courses
           </p>
         </motion.div>
+
+        {/* ✨ Phase 4: AI recommendations driven by quiz mastery + watch history */}
+        <RecommendationCarousel />
 
         {/* Search & Filters */}
         <motion.div

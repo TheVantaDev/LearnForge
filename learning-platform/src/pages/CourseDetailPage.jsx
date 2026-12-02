@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import ApiService from '../services/api';
 import ProgressBar from '../components/ProgressBar';
+import VideoPlayer from '../components/VideoPlayer';
+import LessonQuiz from '../components/LessonQuiz';
 import { useAuth } from '../context/AuthContext';
 import { useProgress } from '../context/ProgressContext';
 import axios from 'axios';
@@ -35,7 +37,9 @@ const CourseDetailPage = ({ setCurrentPage }) => {
         getCourseProgress
     } = useProgress();
 
-    const API_BASE_URL = 'http://localhost:8080/api';
+    // Node.js (Express) backend - Phase 1 cloud migration
+    const API_BASE_URL =
+        process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
     useEffect(() => {
         setCurrentPage('course-detail');
@@ -110,6 +114,15 @@ const CourseDetailPage = ({ setCurrentPage }) => {
 
             try {
                 const lessonData = await ApiService.getLessonById(id, selectedLesson.lessonId);
+                // Normalize resource fields for UI consistency
+                if (lessonData.resources) {
+                  lessonData.resources = lessonData.resources.map((r) => ({
+                    type: r.resourceType,
+                    url: r.resourceUrl,
+                    title: r.resourceTitle,
+                    description: r.description || ''
+                  }));
+                }
                 console.log('📦 Detailed lesson data:', lessonData);
                 console.log('📦 Resources:', lessonData.resources);
 
@@ -213,29 +226,11 @@ const CourseDetailPage = ({ setCurrentPage }) => {
         }
     };
 
-    // ✅ IMPROVED YouTube Video ID Extraction
-    const getYouTubeVideoId = (url) => {
-        if (!url) return null;
+    // ✅ Phase 3: VideoPlayer auto-detects the source type -
+    // adaptive HLS (.m3u8 from MinIO) or legacy YouTube embeds.
+    const hasVideo = Boolean(selectedLesson?.videoUrl);
 
-        console.log('🎬 Extracting video ID from:', url);
-
-        // Handle different YouTube URL formats
-        const patterns = [
-            /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-            /^([a-zA-Z0-9_-]{11})$/  // Direct video ID
-        ];
-
-        for (let pattern of patterns) {
-            const match = url.match(pattern);
-            if (match) {
-                console.log('✅ Video ID found:', match[1]);
-                return match[1];
-            }
-        }
-
-        console.log('❌ No video ID found in URL');
-        return null;
-    };
+    console.log('🎥 Lesson video source:', selectedLesson?.videoUrl);
 
     const getDifficultyColor = (difficulty) => {
         switch (difficulty) {
@@ -279,13 +274,8 @@ const CourseDetailPage = ({ setCurrentPage }) => {
         );
     }
 
-    const videoId = selectedLesson?.videoUrl ? getYouTubeVideoId(selectedLesson.videoUrl) : null;
-    const videoUrl = videoId
-        ? `https://www.youtube.com/embed/${videoId}?start=${Math.floor(lastWatchedTime)}`
-        : null;
-
-    console.log('🎥 Current video ID:', videoId);
-    console.log('🎥 Embed URL:', videoUrl);
+    const videoId = selectedLesson?.videoUrl ? selectedLesson.videoUrl : null;
+    console.log('🎥 Current video source:', videoId);
 
     return (
         <div className="min-h-screen pt-20 pb-12">
@@ -393,18 +383,15 @@ const CourseDetailPage = ({ setCurrentPage }) => {
                             animate={{ opacity: 1, y: 0 }}
                             className="bg-white/5 backdrop-blur-sm rounded-2xl overflow-hidden border border-white/10"
                         >
-                            {selectedLesson && videoId ? (
+                            {selectedLesson && hasVideo ? (
                                 <>
-                                    <div className="aspect-video bg-black">
-                                        <iframe
-                                            key={`${selectedLesson.lessonId}-${lastWatchedTime}`}
-                                            src={videoUrl}
-                                            title={selectedLesson.lessonName}
-                                            frameBorder="0"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                            allowFullScreen
-                                            className="w-full h-full"
-                                        ></iframe>
+                                    <div className="bg-black">
+                                        <VideoPlayer
+                                            key={selectedLesson.lessonId}
+                                            videoUrl={selectedLesson.videoUrl}
+                                            lessonId={selectedLesson.lessonId}
+                                            startTime={lastWatchedTime}
+                                        />
                                     </div>
 
                                     <div className="p-6">
@@ -547,6 +534,15 @@ const CourseDetailPage = ({ setCurrentPage }) => {
                                 </div>
                             )}
                         </motion.div>
+
+                        {/* 🧠 Phase 4: Interactive lesson quiz (below the video player) */}
+                        {selectedLesson && (
+                            <LessonQuiz
+                                key={`quiz-${selectedLesson.lessonId}`}
+                                lessonId={selectedLesson.lessonId}
+                                lessonName={selectedLesson.lessonName}
+                            />
+                        )}
 
                         {/* Quick Notes */}
                         <motion.div

@@ -4,10 +4,224 @@ import {
     Plus, Edit, Trash2, Save, X,
     Code, Github, BookOpen, ExternalLink,
     ChevronUp, ChevronDown, Eye, Settings,
-    AlertCircle
+    AlertCircle, Activity, Cpu, Layers, Zap,
+    RefreshCw, Brain
 } from 'lucide-react';
 import ApiService from '../services/api';
 import { useAuth } from '../context/AuthContext';
+
+/* ------------------------------------------------------------------ */
+/* Phase 4: Cloud Metrics & Autoscaler dashboard tab                   */
+/* ------------------------------------------------------------------ */
+
+const CloudMetricsPanel = () => {
+    const [metrics, setMetrics] = useState(null);
+    const [spiking, setSpiking] = useState(false);
+    const [spikeMsg, setSpikeMsg] = useState(null);
+    const [live, setLive] = useState(true);
+
+    const fetchMetrics = async () => {
+        const data = await ApiService.getAutoscalerMetrics();
+        if (data) setMetrics(data);
+    };
+
+    useEffect(() => {
+        fetchMetrics();
+        if (!live) return undefined;
+        const id = setInterval(fetchMetrics, 3000);
+        return () => clearInterval(id);
+    }, [live]);
+
+    const handleSimulateSpike = async () => {
+        setSpiking(true);
+        setSpikeMsg(null);
+        const res = await ApiService.simulateTrafficSpike();
+        if (res?.success) {
+            setSpikeMsg(`🚦 ${res.queuedJobs} jobs queued (${res.batchId}) - watch workers scale up!`);
+            fetchMetrics();
+        } else {
+            setSpikeMsg('❌ Could not queue spike jobs - is RabbitMQ running?');
+        }
+        setSpiking(false);
+    };
+
+    const queueDepth = metrics?.queue?.depth;
+    const workers = metrics?.workers || {};
+    const history = metrics?.history || [];
+
+    return (
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-white">Cloud Metrics - Elastic Compute</h2>
+                <button
+                    onClick={() => setLive((v) => !v)}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-all ${
+                        live ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                             : 'bg-white/10 text-gray-300 border border-white/20'
+                    }`}
+                >
+                    <Activity size={16} />
+                    {live ? 'Live (3s)' : 'Paused'}
+                </button>
+            </div>
+
+            {/* Live counters */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10">
+                    <p className="text-gray-400 text-sm mb-1">RabbitMQ Queue Depth</p>
+                    <motion.p
+                        key={queueDepth}
+                        initial={{ scale: 1.25 }}
+                        animate={{ scale: 1 }}
+                        className="text-5xl font-bold text-neon-cyan"
+                    >
+                        {queueDepth ?? '—'}
+                    </motion.p>
+                    <p className="text-xs text-gray-500 mt-2">
+                        video_transcode_queue · consumers: {metrics?.queue?.consumers ?? '—'}
+                    </p>
+                </div>
+
+                <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10">
+                    <p className="text-gray-400 text-sm mb-1">Active FFmpeg Workers</p>
+                    <p className="text-5xl font-bold text-neon-purple">{workers.active ?? '—'}</p>
+                    <div className="flex gap-1 mt-3">
+                        {[1, 2, 3, 4, 5, 6].map((n) => (
+                            <span
+                                key={n}
+                                className={`h-2 flex-1 rounded-full transition-colors ${
+                                    n <= (workers.active || 0)
+                                        ? 'bg-gradient-to-r from-neon-purple to-neon-cyan'
+                                        : 'bg-white/10'
+                                }`}
+                                title={`${n} worker${n > 1 ? 's' : ''}`}
+                            />
+                        ))}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                        target: {workers.target ?? '—'} · range 1-{workers.max ?? 6}
+                    </p>
+                </div>
+
+                <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-6 border border-white/10 flex flex-col">
+                    <p className="text-gray-400 text-sm mb-1">Traffic Spike Simulator</p>
+                    <button
+                        onClick={handleSimulateSpike}
+                        disabled={spiking}
+                        className={`mt-2 px-5 py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${
+                            spiking
+                                ? 'bg-white/20 cursor-wait'
+                                : 'bg-gradient-to-r from-orange-500 to-red-500 hover:shadow-lg hover:shadow-orange-500/30'
+                        }`}
+                    >
+                        <Zap size={18} />
+                        {spiking ? 'Queueing…' : '⚡ Simulate Traffic Spike'}
+                    </button>
+                    <p className="text-xs text-gray-500 mt-2">
+                        Queues 10 synthetic transcode jobs and streams the scale-out live.
+                    </p>
+                    {spikeMsg && <p className="text-xs text-neon-cyan mt-2">{spikeMsg}</p>}
+                </div>
+            </div>
+
+            {/* Scaling policy */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                {(metrics?.policy || []).map((p) => {
+                    const isActive =
+                        workers.active === p.workers ||
+                        (workers.active != null &&
+                         ((p.minQueueDepth <= (queueDepth ?? -1)) &&
+                          (p.maxQueueDepth == null || (queueDepth ?? -1) <= p.maxQueueDepth)));
+                    return (
+                        <div
+                            key={p.label}
+                            className={`rounded-xl p-4 border transition-all ${
+                                isActive
+                                    ? 'border-neon-cyan bg-neon-cyan/10'
+                                    : 'border-white/10 bg-white/5'
+                            }`}
+                        >
+                            <Cpu size={16} className={isActive ? 'text-neon-cyan' : 'text-gray-500'} />
+                            <p className="text-xl font-bold text-white mt-1">{p.workers} worker{p.workers > 1 ? 's' : ''}</p>
+                            <p className="text-xs text-gray-400">
+                                queue {p.minQueueDepth}
+                                {p.maxQueueDepth == null ? '+' : `-${p.maxQueueDepth}`}
+                            </p>
+                            <p className="text-[11px] text-gray-500">{p.label}</p>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Autoscaling in Action time-series table */}
+            <div className="bg-white/5 backdrop-blur-sm rounded-2xl border border-white/10 overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+                    <h3 className="font-bold text-white flex items-center gap-2">
+                        <Layers size={18} className="text-neon-purple" />
+                        Autoscaling in Action - Live Time Series
+                    </h3>
+                    <button
+                        onClick={fetchMetrics}
+                        className="text-gray-400 hover:text-white transition-colors"
+                        title="Refresh now"
+                    >
+                        <RefreshCw size={16} />
+                    </button>
+                </div>
+                <div className="overflow-x-auto max-h-[380px] overflow-y-auto custom-scrollbar">
+                    <table className="w-full text-sm">
+                        <thead className="bg-white/5 sticky top-0 backdrop-blur-sm">
+                            <tr className="text-left text-gray-400">
+                                <th className="px-6 py-3 font-medium">Timestamp</th>
+                                <th className="px-6 py-3 font-medium">Queue Depth</th>
+                                <th className="px-6 py-3 font-medium">Workers</th>
+                                <th className="px-6 py-3 font-medium">Scale Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {history.length === 0 && (
+                                <tr>
+                                    <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                                        Waiting for autoscaler telemetry…
+                                    </td>
+                                </tr>
+                            )}
+                            {[...history].reverse().map((row, i) => (
+                                <tr key={`${row.ts}-${i}`} className="border-t border-white/5 text-gray-300">
+                                    <td className="px-6 py-2.5 font-mono text-xs">
+                                        {row.ts ? new Date(row.ts).toLocaleTimeString() : '—'}
+                                    </td>
+                                    <td className="px-6 py-2.5">
+                                        <span className="font-bold text-neon-cyan">{row.queueDepth}</span>
+                                    </td>
+                                    <td className="px-6 py-2.5">
+                                        <span className="font-bold text-neon-purple">{row.activeWorkers}</span>
+                                        <span className="text-gray-500 text-xs"> / {row.targetWorkers}</span>
+                                    </td>
+                                    <td className="px-6 py-2.5 text-xs">
+                                        {String(row.action || '').startsWith('SCALE UP') && (
+                                            <span className="text-green-400">📈 {row.action}</span>
+                                        )}
+                                        {String(row.action || '').startsWith('SCALE DOWN') && (
+                                            <span className="text-yellow-400">📉 {row.action}</span>
+                                        )}
+                                        {!/^SCALE/.test(String(row.action || '')) && (
+                                            <span className="text-gray-500">{row.action}</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </motion.div>
+    );
+};
+
+// Node.js (Express) backend - Phase 1 cloud migration
+const API_BASE_URL =
+    process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 const AdminPageNew = ({ setCurrentPage }) => {
     const { user } = useAuth();
@@ -43,6 +257,14 @@ const AdminPageNew = ({ setCurrentPage }) => {
         courseId: null
     });
 
+    // Phase 2: selected video file + upload progress state
+    const [videoUploadState, setVideoUploadState] = useState({
+        uploading: false,
+        percent: 0,
+        videoId: null,
+        error: null
+    });
+
     // Resource form state
     const [resourceForm, setResourceForm] = useState({
         resourceType: 'LEETCODE',
@@ -53,6 +275,22 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
     // Resources for selected lesson
     const [lessonResources, setLessonResources] = useState([]);
+
+    // Quiz form state & list
+    const [showQuizModal, setShowQuizModal] = useState(false);
+    const [lessonQuizzes, setLessonQuizzes] = useState([]);
+    const [quizForm, setQuizForm] = useState({
+        question: '',
+        optionA: '',
+        optionB: '',
+        optionC: '',
+        optionD: '',
+        correctOption: 0,
+        explanation: ''
+    });
+
+    // Global "saving" flag -> disables submit buttons during API calls
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         setCurrentPage('admin');
@@ -91,48 +329,149 @@ const AdminPageNew = ({ setCurrentPage }) => {
         }
     };
 
+    const fetchQuizzesForLesson = async (lessonId) => {
+        try {
+            const data = await ApiService.getQuizzesForLesson(lessonId);
+            console.log('🧠 Quizzes fetched:', data);
+            setLessonQuizzes(data.quizzes || []);
+        } catch (error) {
+            console.error('Error fetching quizzes:', error);
+        }
+    };
+
+    const openQuizModal = (lesson) => {
+        setSelectedLesson(lesson);
+        fetchQuizzesForLesson(lesson.lessonId);
+        setQuizForm({
+            question: '',
+            optionA: '',
+            optionB: '',
+            optionC: '',
+            optionD: '',
+            correctOption: 0,
+            explanation: ''
+        });
+        setShowQuizModal(true);
+    };
+
+    const handleCreateQuiz = async () => {
+        if (!selectedLesson) return;
+        if (!quizForm.question.trim() || !quizForm.optionA.trim() || !quizForm.optionB.trim()) {
+            alert('Please fill in the question and at least 2 options (Option A and Option B)');
+            return;
+        }
+
+        const options = [
+            quizForm.optionA.trim(),
+            quizForm.optionB.trim(),
+            quizForm.optionC.trim(),
+            quizForm.optionD.trim()
+        ].filter(Boolean);
+
+        setSaving(true);
+        try {
+            await ApiService.createQuiz({
+                lessonId: selectedLesson.lessonId,
+                question: quizForm.question.trim(),
+                options,
+                correctOption: parseInt(quizForm.correctOption, 10),
+                explanation: quizForm.explanation.trim()
+            });
+
+            alert('✅ Quiz question added successfully!');
+            await fetchQuizzesForLesson(selectedLesson.lessonId);
+            setQuizForm({
+                question: '',
+                optionA: '',
+                optionB: '',
+                optionC: '',
+                optionD: '',
+                correctOption: 0,
+                explanation: ''
+            });
+        } catch (error) {
+            console.error('Error creating quiz:', error);
+            alert('❌ Failed to add quiz question: ' + error.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
     // ========================================
     // COURSE CRUD OPERATIONS
     // ========================================
 
     const handleCreateCourse = async () => {
+        // Client-side validation
+        if (!courseForm.courseTitle || !courseForm.courseTitle.trim()) {
+            alert('Please enter a course title');
+            return;
+        }
+
+        setSaving(true);
         try {
-            const response = await fetch('http://localhost:8080/api/courses', {
+            const response = await fetch(`${API_BASE_URL}/courses`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(courseForm)
             });
 
-            if (response.ok) {
-                alert('✅ Course created successfully!');
-                fetchCourses();
-                setShowCourseModal(false);
-                resetCourseForm();
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error: ' + (err.error || response.statusText));
+                return;
             }
+
+            alert('✅ Course created successfully!');
+            await fetchCourses();
+            setShowCourseModal(false);
+            setEditingCourse(null);
+            resetCourseForm();
         } catch (error) {
             console.error('Error creating course:', error);
-            alert('❌ Failed to create course');
+            alert('❌ Failed to create course: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdateCourse = async () => {
+        if (!editingCourse) return;
+
+        // Client-side validation
+        if (!courseForm.courseTitle || !courseForm.courseTitle.trim()) {
+            alert('Please enter a course title');
+            return;
+        }
+
+        setSaving(true);
         try {
-            const response = await fetch(`http://localhost:8080/api/courses/${editingCourse.courseId}`, {
+            const response = await fetch(`${API_BASE_URL}/courses/${editingCourse.courseId}`, {
                 method: 'PUT',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(courseForm)
             });
 
-            if (response.ok) {
-                alert('✅ Course updated successfully!');
-                fetchCourses();
-                setShowCourseModal(false);
-                setEditingCourse(null);
-                resetCourseForm();
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error: ' + (err.error || response.statusText));
+                return;
             }
+
+            alert('✅ Course updated successfully!');
+            await fetchCourses();
+            setShowCourseModal(false);
+            setEditingCourse(null);
+            resetCourseForm();
         } catch (error) {
             console.error('Error updating course:', error);
-            alert('❌ Failed to update course');
+            alert('❌ Failed to update course: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -140,17 +479,23 @@ const AdminPageNew = ({ setCurrentPage }) => {
         if (!window.confirm('Are you sure you want to delete this course?')) return;
 
         try {
-            const response = await fetch(`http://localhost:8080/api/courses/${courseId}`, {
-                method: 'DELETE'
+            const response = await fetch(`${API_BASE_URL}/courses/${courseId}`, {
+                method: 'DELETE',
+                credentials: 'include'
             });
 
-            if (response.ok) {
-                alert('✅ Course deleted successfully!');
-                fetchCourses();
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error deleting course: ' + (err.error || response.statusText));
+                return;
             }
+
+            alert('✅ Course deleted successfully!');
+            await fetchCourses();
         } catch (error) {
             console.error('Error deleting course:', error);
-            alert('❌ Failed to delete course');
+            alert('❌ Failed to delete course: ' + error.message);
         }
     };
 
@@ -158,52 +503,154 @@ const AdminPageNew = ({ setCurrentPage }) => {
     // LESSON CRUD OPERATIONS
     // ========================================
 
+    // Phase 2: direct-to-MinIO upload pipeline
+    // presigned URL -> S3 PUT with progress -> enqueue RabbitMQ job
+    const processVideoUpload = async (lessonId, file) => {
+        if (!file || !selectedCourse) return;
+
+        setVideoUploadState({ uploading: true, percent: 0, videoId: null, error: null });
+
+        try {
+            // 1. Presigned PUT URL from backend
+            const { uploadUrl, s3Key, videoId } = await ApiService.getUploadUrl({
+                filename: file.name,
+                fileType: file.type,
+                lessonId,
+                courseId: selectedCourse.courseId
+            });
+            console.log('📤 Presigned URL obtained for video:', videoId);
+
+            setVideoUploadState(prev => ({ ...prev, videoId }));
+
+            // 2. Direct browser -> MinIO/S3 PUT with live progress
+            await ApiService.uploadToS3(uploadUrl, file, (percent) => {
+                setVideoUploadState(prev => ({ ...prev, percent: percent ?? prev.percent }));
+            });
+
+            // 3. Notify backend -> status QUEUED + RabbitMQ message
+            await ApiService.notifyUploadComplete({
+                videoId,
+                lessonId,
+                s3Key,
+                fileSize: file.size
+            });
+
+            console.log('📨 Video queued for transcoding:', videoId);
+            setVideoUploadState(prev => ({ ...prev, uploading: false, percent: 100 }));
+        } catch (error) {
+            console.error('❌ Video upload failed:', error);
+            setVideoUploadState(prev => ({
+                ...prev,
+                uploading: false,
+                error: 'Upload failed - please retry'
+            }));
+        }
+    };
+
     const handleCreateLesson = async () => {
+        // Client-side validation
         if (!selectedCourse) {
             alert('Please select a course first');
             return;
         }
+        if (!lessonForm.lessonName || !lessonForm.lessonName.trim()) {
+            alert('Please enter a lesson name');
+            return;
+        }
 
+        setSaving(true);
         try {
-            const response = await fetch(`http://localhost:8080/api/courses/${selectedCourse.courseId}/lessons`, {
+            const response = await fetch(`${API_BASE_URL}/courses/${selectedCourse.courseId}/lessons`, {
                 method: 'POST',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(lessonForm)
             });
 
-            if (response.ok) {
-                alert('✅ Lesson created successfully!');
-                fetchLessonsForCourse(selectedCourse.courseId);
-                setShowLessonModal(false);
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error: ' + (err.error || response.statusText));
+                return;
+            }
+
+            alert('✅ Lesson created successfully!');
+            const savedLesson = await response.json();
+
+            setShowLessonModal(false);
+
+            // Phase 2: kick off the video upload after the lesson exists
+            if (lessonForm.videoFile) {
+                const file = lessonForm.videoFile;
+                setShowLessonModal(true);
+                await processVideoUpload(savedLesson.lessonId, file);
+                await fetchLessonsForCourse(selectedCourse.courseId); // refresh status badges
+                // Clear form fields but keep upload status visible
+                setLessonForm({ lessonName: '', videoUrl: '', duration: '', courseId: null });
+                setVideoUploadState(prev => ({ ...prev, uploading: false, percent: 100 }));
+            } else {
+                await fetchLessonsForCourse(selectedCourse.courseId);
                 resetLessonForm();
             }
         } catch (error) {
             console.error('Error creating lesson:', error);
-            alert('❌ Failed to create lesson');
+            alert('❌ Failed to create lesson: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
     const handleUpdateLesson = async () => {
+        if (!selectedCourse || !editingLesson) return;
+
+        // Client-side validation
+        if (!lessonForm.lessonName || !lessonForm.lessonName.trim()) {
+            alert('Please enter a lesson name');
+            return;
+        }
+
+        setSaving(true);
         try {
             const response = await fetch(
-                `http://localhost:8080/api/courses/${selectedCourse.courseId}/lessons/${editingLesson.lessonId}`,
+                `${API_BASE_URL}/courses/${selectedCourse.courseId}/lessons/${editingLesson.lessonId}`,
                 {
                     method: 'PUT',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(lessonForm)
                 }
             );
 
-            if (response.ok) {
-                alert('✅ Lesson updated successfully!');
-                fetchLessonsForCourse(selectedCourse.courseId);
-                setShowLessonModal(false);
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error: ' + (err.error || response.statusText));
+                return;
+            }
+
+            alert('✅ Lesson updated successfully!');
+            setShowLessonModal(false);
+
+            // Phase 2: replace the video when a new file was picked
+            if (lessonForm.videoFile) {
+                const file = lessonForm.videoFile;
+                setShowLessonModal(true);
+                await processVideoUpload(editingLesson.lessonId, file);
+                await fetchLessonsForCourse(selectedCourse.courseId); // refresh status badges
+                setEditingLesson(null);
+                // Clear form fields but keep upload status visible
+                setLessonForm({ lessonName: '', videoUrl: '', duration: '', courseId: null });
+                setVideoUploadState(prev => ({ ...prev, uploading: false, percent: 100 }));
+            } else {
+                await fetchLessonsForCourse(selectedCourse.courseId);
                 setEditingLesson(null);
                 resetLessonForm();
             }
         } catch (error) {
             console.error('Error updating lesson:', error);
-            alert('❌ Failed to update lesson');
+            alert('❌ Failed to update lesson: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -212,17 +659,25 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
         try {
             const response = await fetch(
-                `http://localhost:8080/api/courses/${selectedCourse.courseId}/lessons/${lessonId}`,
-                { method: 'DELETE' }
+                `${API_BASE_URL}/courses/${selectedCourse.courseId}/lessons/${lessonId}`,
+                {
+                    method: 'DELETE',
+                    credentials: 'include'
+                }
             );
 
-            if (response.ok) {
-                alert('✅ Lesson deleted successfully!');
-                fetchLessonsForCourse(selectedCourse.courseId);
+            if (!response.ok) {
+                let err = {};
+                try { err = await response.json(); } catch (_) {}
+                alert('❌ Error deleting lesson: ' + (err.error || response.statusText));
+                return;
             }
+
+            alert('✅ Lesson deleted successfully!');
+            await fetchLessonsForCourse(selectedCourse.courseId);
         } catch (error) {
             console.error('Error deleting lesson:', error);
-            alert('❌ Failed to delete lesson');
+            alert('❌ Failed to delete lesson: ' + error.message);
         }
     };
 
@@ -231,8 +686,12 @@ const AdminPageNew = ({ setCurrentPage }) => {
     // ========================================
 
     const handleCreateResource = async () => {
-        if (!selectedLesson) {
+        if (!selectedCourse || !selectedLesson) {
             alert('Please select a lesson first');
+            return;
+        }
+        if (!resourceForm.resourceUrl || !resourceForm.resourceUrl.trim()) {
+            alert('Please enter a resource URL');
             return;
         }
 
@@ -254,6 +713,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
             return;
         }
 
+        setSaving(true);
         try {
             const resource = await ApiService.addResourceToLesson(
                 selectedCourse.courseId,
@@ -263,12 +723,14 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
             console.log('✅ Resource created:', resource);
             alert('✅ Resource added successfully!');
-            fetchResourcesForLesson(selectedCourse.courseId, selectedLesson.lessonId);
+            await fetchResourcesForLesson(selectedCourse.courseId, selectedLesson.lessonId);
             setShowResourceModal(false);
             resetResourceForm();
         } catch (error) {
             console.error('Error creating resource:', error);
-            alert('❌ Failed to add resource');
+            alert('❌ Failed to add resource: ' + error.message);
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -276,17 +738,22 @@ const AdminPageNew = ({ setCurrentPage }) => {
         if (!window.confirm('Are you sure you want to delete this resource?')) return;
 
         try {
-            await ApiService.deleteResource(
+            const ok = await ApiService.deleteResource(
                 selectedCourse.courseId,
                 selectedLesson.lessonId,
                 resourceId
             );
 
+            if (ok === false) {
+                alert('❌ Error deleting resource: request failed');
+                return;
+            }
+
             alert('✅ Resource deleted successfully!');
-            fetchResourcesForLesson(selectedCourse.courseId, selectedLesson.lessonId);
+            await fetchResourcesForLesson(selectedCourse.courseId, selectedLesson.lessonId);
         } catch (error) {
             console.error('Error deleting resource:', error);
-            alert('❌ Failed to delete resource');
+            alert('❌ Failed to delete resource: ' + error.message);
         }
     };
 
@@ -314,6 +781,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
             duration: '',
             courseId: null
         });
+        setVideoUploadState({ uploading: false, percent: 0, videoId: null, error: null });
     };
 
     const resetResourceForm = () => {
@@ -396,6 +864,24 @@ const AdminPageNew = ({ setCurrentPage }) => {
         }
     };
 
+    // Phase 2: transcoding pipeline status badge
+    const getVideoStatusBadge = (status) => {
+        switch (status) {
+            case 'READY': return { label: '✅ Ready', cls: 'bg-green-500/20 border-green-500/30 text-green-400' };
+            case 'PROCESSING': return { label: '⚙️ Transcoding', cls: 'bg-blue-500/20 border-blue-500/30 text-blue-400' };
+            case 'QUEUED': return { label: '⏳ Processing in Cloud Queue', cls: 'bg-yellow-500/20 border-yellow-500/30 text-yellow-300' };
+            case 'UPLOADING': return { label: '📤 Uploading', cls: 'bg-purple-500/20 border-purple-500/30 text-purple-300' };
+            case 'FAILED': return { label: '❌ Failed', cls: 'bg-red-500/20 border-red-500/30 text-red-400' };
+            default: return { label: '⌛ Pending', cls: 'bg-gray-600/20 border-gray-500/30 text-gray-300' };
+        }
+    };
+
+    const formatFileSize = (bytes) => {
+        if (!bytes) return '';
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    };
+
     if (loading) {
         return (
             <div className="min-h-screen pt-24 flex items-center justify-center">
@@ -452,7 +938,21 @@ const AdminPageNew = ({ setCurrentPage }) => {
                     >
                         Lessons {selectedCourse && `(${lessons.length})`}
                     </button>
+                    <button
+                        onClick={() => setActiveTab('metrics')}
+                        className={`px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 ${
+                            activeTab === 'metrics'
+                                ? 'bg-neon-cyan text-black'
+                                : 'bg-white/5 text-gray-400 hover:bg-white/10'
+                        }`}
+                    >
+                        <Activity size={18} />
+                        Cloud Metrics
+                    </button>
                 </div>
+
+                {/* CLOUD METRICS TAB (Phase 4: live autoscaler dashboard) */}
+                {activeTab === 'metrics' && <CloudMetricsPanel />}
 
                 {/* COURSES TAB */}
                 {activeTab === 'courses' && (
@@ -564,6 +1064,20 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                                 ⏱️ Duration: {lesson.duration}
                                             </p>
 
+                                            {/* Phase 2: video upload/transcode status */}
+                                            {lesson.video && (
+                                                <div className="flex items-center gap-2 mb-4">
+                                                    <span className={`px-3 py-1 rounded-lg text-xs font-semibold border ${getVideoStatusBadge(lesson.video.status).cls}`}>
+                                                        🎬 {getVideoStatusBadge(lesson.video.status).label}
+                                                    </span>
+                                                    {lesson.video.fileSize && (
+                                                        <span className="text-xs text-gray-500">
+                                                            {formatFileSize(lesson.video.fileSize)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {/* Resources Display */}
                                             {lesson.resources && lesson.resources.length > 0 && (
                                                 <div className="mb-4">
@@ -586,15 +1100,22 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
                                         <div className="flex flex-col gap-2">
                                             <button
+                                                onClick={() => openQuizModal(lesson)}
+                                                className="px-4 py-2 bg-yellow-500/20 text-yellow-300 rounded-lg hover:bg-yellow-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
+                                            >
+                                                <Brain size={16} />
+                                                Quiz MCQs
+                                            </button>
+                                            <button
                                                 onClick={() => openResourceModal(lesson)}
-                                                className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition-all flex items-center gap-2"
+                                                className="px-4 py-2 bg-purple-500/20 text-purple-400 rounded-lg hover:bg-purple-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
                                             >
                                                 <Settings size={16} />
                                                 Resources
                                             </button>
                                             <button
                                                 onClick={() => openEditLessonModal(lesson)}
-                                                className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-all flex items-center gap-2"
+                                                className="px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-all flex items-center gap-2 text-sm font-semibold"
                                             >
                                                 <Edit size={16} />
                                                 Edit
@@ -711,6 +1232,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
                                 <div className="flex gap-4 pt-4">
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             setShowCourseModal(false);
                                             setEditingCourse(null);
@@ -720,11 +1242,13 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                         Cancel
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={editingCourse ? handleUpdateCourse : handleCreateCourse}
-                                        className="flex-1 px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2"
+                                        disabled={saving}
+                                        className="flex-1 px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Save size={20} />
-                                        {editingCourse ? 'Update' : 'Create'}
+                                        {saving ? 'Saving...' : editingCourse ? 'Update' : 'Create'}
                                     </button>
                                 </div>
                             </div>
@@ -778,6 +1302,52 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                     />
                                 </div>
 
+                                {/* Phase 2: direct-to-MinIO video upload */}
+                                <div>
+                                    <label className="block text-sm font-semibold text-gray-300 mb-2">
+                                        Or upload a video file (MP4, MOV, MKV)
+                                    </label>
+                                    <input
+                                        type="file"
+                                        accept=".mp4,.mov,.mkv,video/mp4,video/quicktime,video/x-matroska"
+                                        disabled={videoUploadState.uploading}
+                                        onChange={(e) => setLessonForm({ ...lessonForm, videoFile: e.target.files[0] || null })}
+                                        className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-300 focus:outline-none focus:border-neon-cyan file:mr-4 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-neon-cyan/20 file:text-neon-cyan file:font-semibold hover:file:bg-neon-cyan/30"
+                                    />
+
+                                    {/* Upload progress bar (0-100%) */}
+                                    {videoUploadState.uploading && (
+                                        <div className="mt-4">
+                                            <div className="flex justify-between text-xs text-gray-400 mb-1">
+                                                <span>Upload Progress:</span>
+                                                <span className="text-neon-cyan font-bold">
+                                                    {videoUploadState.percent
+                                                        ? `Upload Progress: ${videoUploadState.percent}%`
+                                                        : 'Uploading...'}
+                                                </span>
+                                            </div>
+                                            <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+                                                <div
+                                                    className="h-full bg-gradient-to-r from-neon-purple to-neon-cyan transition-all duration-200"
+                                                    style={{ width: `${videoUploadState.percent}%` }}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Queued-for-transcoding badge */}
+                                    {!videoUploadState.uploading && videoUploadState.videoId && videoUploadState.percent === 100 && (
+                                        <div className="mt-4 px-3 py-2 rounded-lg text-xs font-semibold border bg-yellow-500/20 border-yellow-500/30 text-yellow-300 inline-block">
+                                            ⏳ Processing in Cloud Queue
+                                        </div>
+                                    )}
+                                    {videoUploadState.error && (
+                                        <div className="mt-4 px-3 py-2 rounded-lg text-xs font-semibold border bg-red-500/20 border-red-500/30 text-red-400 inline-block">
+                                            ❌ {videoUploadState.error}
+                                        </div>
+                                    )}
+                                </div>
+
                                 <div>
                                     <label className="block text-sm font-semibold text-gray-300 mb-2">Duration</label>
                                     <input
@@ -791,6 +1361,7 @@ const AdminPageNew = ({ setCurrentPage }) => {
 
                                 <div className="flex gap-4 pt-4">
                                     <button
+                                        type="button"
                                         onClick={() => {
                                             setShowLessonModal(false);
                                             setEditingLesson(null);
@@ -800,11 +1371,16 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                         Cancel
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={editingLesson ? handleUpdateLesson : handleCreateLesson}
-                                        className="flex-1 px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2"
+                                        disabled={saving || videoUploadState.uploading}
+                                        className="flex-1 px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Save size={20} />
-                                        {editingLesson ? 'Update' : 'Create'}
+                                        {videoUploadState.uploading
+                                            ? `Uploading... ${videoUploadState.percent || 0}%`
+                                            : saving ? 'Saving...'
+                                            : editingLesson ? 'Update' : 'Create'}
                                     </button>
                                 </div>
                             </div>
@@ -893,11 +1469,13 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                     </div>
 
                                     <button
+                                        type="button"
                                         onClick={handleCreateResource}
-                                        className="w-full px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2"
+                                        disabled={saving}
+                                        className="w-full px-6 py-3 bg-neon-cyan text-white rounded-xl hover:bg-neon-cyan/80 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Plus size={20} />
-                                        Add Resource
+                                        {saving ? 'Adding...' : 'Add Resource'}
                                     </button>
                                 </div>
                             </div>
@@ -942,6 +1520,174 @@ const AdminPageNew = ({ setCurrentPage }) => {
                                                     >
                                                         <Trash2 size={16} className="text-red-400" />
                                                     </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+
+                {/* QUIZ MCQS MODAL */}
+                {showQuizModal && selectedLesson && (
+                    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            className="bg-dark-800 rounded-2xl p-8 max-w-4xl w-full border border-white/10 max-h-[90vh] overflow-y-auto"
+                        >
+                            <div className="flex justify-between items-center mb-6">
+                                <div>
+                                    <h2 className="text-2xl font-bold text-white mb-1 flex items-center gap-2">
+                                        <Brain className="text-yellow-400" size={24} />
+                                        Manage Quiz MCQs
+                                    </h2>
+                                    <p className="text-gray-400 text-sm">Lesson: {selectedLesson.lessonName}</p>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setShowQuizModal(false);
+                                        setSelectedLesson(null);
+                                        setLessonQuizzes([]);
+                                    }}
+                                    className="text-gray-400 hover:text-white"
+                                >
+                                    <X size={24} />
+                                </button>
+                            </div>
+
+                            {/* Add Quiz Form */}
+                            <div className="bg-white/5 rounded-xl p-6 border border-white/10 mb-8">
+                                <h3 className="text-lg font-bold text-white mb-4">Add Custom Quiz Question</h3>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-300 mb-2">Question</label>
+                                        <input
+                                            type="text"
+                                            value={quizForm.question}
+                                            onChange={(e) => setQuizForm({...quizForm, question: e.target.value})}
+                                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                            placeholder="e.g. What is the purpose of useEffect in React?"
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option A</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionA}
+                                                onChange={(e) => setQuizForm({...quizForm, optionA: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option A"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option B</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionB}
+                                                onChange={(e) => setQuizForm({...quizForm, optionB: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option B"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option C</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionC}
+                                                onChange={(e) => setQuizForm({...quizForm, optionC: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option C (optional)"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Option D</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.optionD}
+                                                onChange={(e) => setQuizForm({...quizForm, optionD: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Option D (optional)"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Correct Answer</label>
+                                            <select
+                                                value={quizForm.correctOption}
+                                                onChange={(e) => setQuizForm({...quizForm, correctOption: parseInt(e.target.value, 10)})}
+                                                className="w-full px-4 py-3 bg-dark-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                            >
+                                                <option value={0}>Option A (Index 0)</option>
+                                                <option value={1}>Option B (Index 1)</option>
+                                                <option value={2}>Option C (Index 2)</option>
+                                                <option value={3}>Option D (Index 3)</option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-sm font-semibold text-gray-300 mb-2">Explanation</label>
+                                            <input
+                                                type="text"
+                                                value={quizForm.explanation}
+                                                onChange={(e) => setQuizForm({...quizForm, explanation: e.target.value})}
+                                                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-neon-cyan"
+                                                placeholder="Why is this answer correct?"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleCreateQuiz}
+                                        disabled={saving}
+                                        className="w-full px-6 py-3 bg-yellow-500 text-dark-900 font-bold rounded-xl hover:bg-yellow-400 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Plus size={20} />
+                                        {saving ? 'Adding Question...' : 'Add Quiz Question'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Existing Quiz Questions */}
+                            <div>
+                                <h3 className="text-lg font-bold text-white mb-4">
+                                    Lesson Quiz Questions ({lessonQuizzes.length})
+                                </h3>
+
+                                {lessonQuizzes.length === 0 ? (
+                                    <div className="text-center py-8 text-gray-400">
+                                        <p>No custom quiz questions added yet</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {lessonQuizzes.map((quiz, qIdx) => (
+                                            <div
+                                                key={quiz.id || qIdx}
+                                                className="p-4 rounded-xl border border-white/10 bg-white/5"
+                                            >
+                                                <p className="font-bold text-white text-base mb-2">
+                                                    Q{qIdx + 1}: {quiz.question}
+                                                </p>
+                                                <div className="grid grid-cols-2 gap-2 text-xs text-gray-300 mb-2">
+                                                    {Array.isArray(quiz.options) && quiz.options.map((opt, oIdx) => (
+                                                        <span
+                                                            key={oIdx}
+                                                            className={`p-2 rounded-lg border ${
+                                                                oIdx === quiz.correctOption
+                                                                    ? 'bg-green-500/20 border-green-500/50 text-green-300 font-semibold'
+                                                                    : 'bg-white/5 border-white/10'
+                                                            }`}
+                                                        >
+                                                            {String.fromCharCode(65 + oIdx)}: {opt} {oIdx === quiz.correctOption && '✓'}
+                                                        </span>
+                                                    ))}
                                                 </div>
                                             </div>
                                         ))}
