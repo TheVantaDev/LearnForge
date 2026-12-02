@@ -87,7 +87,7 @@ async function optionalAuth(req, _res, next) {
   }
 }
 
-/** Admin-only gate. Must run after requireAuth or devDefaultAdmin. */
+/** Admin-only gate. Must run after requireAuth. */
 function requireAdmin(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -100,26 +100,4 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-/**
- * Development convenience (mirrors the original Spring Boot
- * SecurityConfig which permitted course write endpoints):
- * when no user was resolved from a token and we are NOT in production,
- * fall back to the seeded demo admin account so local testing of
- * course/lesson/resource CRUD works without logging in first.
- */
-const DEMO_ADMIN_ID = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
-
-function devDefaultAdmin(req, _res, next) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  if (!isProduction && !req.user) {
-    req.user = {
-      userId: DEMO_ADMIN_ID,
-      email: 'admin@learnforge.dev',
-      name: 'Demo Admin',
-      isAdmin: true,
-    };
-  }
-  next();
-}
-
-module.exports = { requireAuth, optionalAuth, requireAdmin, devDefaultAdmin };
+module.exports = { requireAuth, optionalAuth, requireAdmin };

@@ -10,8 +10,6 @@ const {
 const {
   requireAuth,
   requireAdmin,
-  optionalAuth,
-  devDefaultAdmin,
 } = require('../middleware/auth');
 
 // NOTE: /search must be declared before /:id
@@ -19,16 +17,7 @@ router.get('/', getAllCourses);
 router.get('/search', searchCourses);
 router.get('/:id', getCourseById);
 
-/**
- * Course write access.
- * - Development: optionalAuth + demo-admin fallback (matches the original
- *   Spring Boot SecurityConfig where course endpoints were permitted).
- * - Production: strict JWT auth + admin check.
- */
-const courseWriteAccess =
-  process.env.NODE_ENV === 'production'
-    ? [requireAuth, requireAdmin]
-    : [optionalAuth, devDefaultAdmin];
+const courseWriteAccess = [requireAuth, requireAdmin];
 
 router.post('/', ...courseWriteAccess, createCourse);
 router.put('/:id', ...courseWriteAccess, updateCourse);

@@ -6,9 +6,10 @@ const {
   getStreamUrl,
   streamHlsFile,
 } = require('../controllers/videoController');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
-router.post('/upload-url', requestUploadUrl);
-router.post('/upload-complete', notifyUploadComplete);
+router.post('/upload-url', requireAuth, requireAdmin, requestUploadUrl);
+router.post('/upload-complete', requireAuth, requireAdmin, notifyUploadComplete);
 
 // Static segments first, dynamic :videoId patterns after
 router.get('/stream/:videoId', getStreamUrl);

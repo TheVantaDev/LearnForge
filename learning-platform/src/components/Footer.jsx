@@ -3,8 +3,10 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { Github, Twitter, Linkedin, Mail, BookOpen, TrendingUp } from 'lucide-react';
 import ApiService from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const Footer = () => {
+  const { user } = useAuth();
   const [popularCourses, setPopularCourses] = useState([]);
   const [stats, setStats] = useState({
     totalCourses: 0,
@@ -82,7 +84,7 @@ const Footer = () => {
   const quickLinks = [
     { label: 'Home', path: '/' },
     { label: 'Courses', path: '/courses' },
-    { label: 'Admin', path: '/admin' },
+    ...(user?.isAdmin ? [{ label: 'Admin', path: '/admin' }] : []),
     { label: 'About', path: '/about' }
   ];
 

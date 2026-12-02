@@ -125,6 +125,8 @@ npm install
 npm start
 ```
 Frontend runs at: `http://localhost:3000`
+
+In development, open `/login` and choose **Login as Admin (Demo)** or **Login as Student (Demo)**. Student accounts can use the learning features but cannot access the admin panel or content-management endpoints. Demo login is disabled outside development; GitHub OAuth can be configured for regular sign-in.
 ---
 ##  Access the Platform
 | Portal | URL | Credentials |

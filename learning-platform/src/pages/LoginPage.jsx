@@ -1,24 +1,28 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Github, Code, Zap } from 'lucide-react';
+import { Github, Code, Zap, BookOpen, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 const LoginPage = ({ setCurrentPage }) => {
   const { loginWithGithub, loginAsDemoUser, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
     setCurrentPage('login');
     if (isAuthenticated) {
       navigate('/');
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, navigate, setCurrentPage]);
 
   const handleDemoLogin = async (role) => {
+    setLoginError('');
     const success = await loginAsDemoUser(role);
     if (success) {
       navigate('/');
+    } else {
+      setLoginError('Demo login failed. Check that the backend and database are running in development mode.');
     }
   };
 
@@ -41,16 +45,33 @@ const LoginPage = ({ setCurrentPage }) => {
             <p className="text-gray-400 text-lg">Sign in to continue learning</p>
           </div>
 
-          {/* Quick Demo Login Button for Localhost */}
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => handleDemoLogin('admin')}
-            className="w-full py-4 bg-gradient-to-r from-neon-purple to-neon-cyan text-white font-bold rounded-xl flex items-center justify-center gap-3 transition-all mb-3 shadow-lg shadow-neon-purple/20"
-          >
-            <Zap size={20} />
-            ⚡ Quick Demo Login (Admin / Student)
-          </motion.button>
+          {process.env.NODE_ENV === 'development' && (
+            <div className="space-y-3 mb-6">
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleDemoLogin('admin')}
+                className="w-full py-4 bg-gradient-to-r from-neon-purple to-neon-cyan text-white font-bold rounded-xl flex items-center justify-center gap-3 transition-all shadow-lg shadow-neon-purple/20"
+              >
+                <Settings size={20} />
+                Login as Admin (Demo)
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleDemoLogin('student')}
+                className="w-full py-4 bg-white/10 hover:bg-white/15 text-white font-semibold rounded-xl flex items-center justify-center gap-3 transition-all border border-white/10"
+              >
+                <BookOpen size={20} />
+                Login as Student (Demo)
+              </motion.button>
+              {loginError && (
+                <p role="alert" className="text-sm text-red-400 text-center">
+                  {loginError}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* GitHub Login Button */}
           <motion.button

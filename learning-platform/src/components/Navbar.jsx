@@ -59,7 +59,7 @@ const Navbar = ({ currentPage, setCurrentPage }) => {
     const navItems = [
         { name: 'Home', path: '/', icon: Home, key: 'home' },
         { name: 'Courses', path: '/courses', icon: BookOpen, key: 'courses' },
-        { name: 'Admin', path: '/admin', icon: Settings, key: 'admin' },
+        ...(user?.isAdmin ? [{ name: 'Admin', path: '/admin', icon: Settings, key: 'admin' }] : []),
         { name: 'About', path: '/about', icon: Info, key: 'about' },
     ];
 

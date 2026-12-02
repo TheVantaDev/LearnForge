@@ -188,7 +188,15 @@ function verifyQuietly(token) {
  */
 async function devLogin(req, res, next) {
   try {
-    const role = req.body.role || 'admin';
+    if (process.env.NODE_ENV !== 'development') {
+      return res.status(403).json({ error: 'Demo login is only available in development' });
+    }
+
+    const role = req.body && req.body.role;
+    if (role !== 'admin' && role !== 'student') {
+      return res.status(400).json({ error: 'role must be admin or student' });
+    }
+
     const userId = role === 'admin'
       ? 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'
       : 'guest-user-123';

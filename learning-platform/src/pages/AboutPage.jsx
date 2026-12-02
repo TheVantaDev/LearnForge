@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { 
   Rocket, Code, Heart, Zap, Target, Award, 
   BookOpen, Users, TrendingUp, Coffee, Brain,
@@ -9,6 +10,7 @@ import {
 import ApiService from '../services/api';
 
 const AboutPage = ({ setCurrentPage }) => {
+  const { user } = useAuth();
   const [stats, setStats] = useState({
     totalCourses: 0,
     totalLessons: 0,
@@ -351,15 +353,17 @@ const AboutPage = ({ setCurrentPage }) => {
                   </motion.button>
                 </Link>
                 
-                <Link to="/admin">
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="px-12 py-4 border-2 border-white text-white font-bold rounded-xl hover:bg-white/10 transition-all"
-                  >
-                    Cloud Metrics & Admin
-                  </motion.button>
-                </Link>
+                {user?.isAdmin && (
+                  <Link to="/admin">
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      className="px-12 py-4 border-2 border-white text-white font-bold rounded-xl hover:bg-white/10 transition-all"
+                    >
+                      Cloud Metrics & Admin
+                    </motion.button>
+                  </Link>
+                )}
               </div>
             </div>
           </motion.div>
